@@ -122,9 +122,12 @@ const DashboardScreen = ({ onNavigate }) => {
       'contacts_updated',
       'contact_disposed',
       'lead_disposed',
+      'lead_created',
+      'lead_updated',
       'dashboard_update',
       'batch_uploaded',
       'users_updated',
+      'agent_status_changed',
       'appointment_scheduled',
       'appointment_cancelled',
     ];

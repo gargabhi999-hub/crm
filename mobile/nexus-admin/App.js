@@ -47,11 +47,21 @@ const ADMIN_LOGO = require('./assets/nexus-logo.png');
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const AdminPipelineHub = ({ activeSubTab }) => {
+const PIPELINE_LABELS = { leads: 'Leads', contacts: 'Contacts', schedule: 'Schedule' };
+const PIPELINE_KEYS = { leads: 'Leads', contacts: 'Contacts', schedule: 'Schedule' };
+const OPS_LABELS = { logs: 'Agent Logs', upload: 'Data Import' };
+const OPS_KEYS = { logs: 'Logs', upload: 'Upload' };
+
+const AdminPipelineHub = ({ activeSubTab, onSubTabChange }) => {
   const [subTab, setSubTab] = useState(activeSubTab || 'leads');
   useEffect(() => {
     if (activeSubTab) setSubTab(activeSubTab);
   }, [activeSubTab]);
+
+  const handleSelect = (key) => {
+    setSubTab(key);
+    if (onSubTabChange) onSubTabChange(key);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bgBase }}>
@@ -65,7 +75,7 @@ const AdminPipelineHub = ({ activeSubTab }) => {
           return (
             <TouchableOpacity
               key={key}
-              onPress={() => setSubTab(key)}
+              onPress={() => handleSelect(key)}
               style={[styles.subTabBtn, active && styles.subTabActive]}
             >
               <Icon size={14} color={active ? '#fff' : COLORS.textSecondary} />
@@ -85,24 +95,29 @@ const AdminPipelineHub = ({ activeSubTab }) => {
   );
 };
 
-const AdminOpsHub = ({ activeSubTab }) => {
+const AdminOpsHub = ({ activeSubTab, onSubTabChange }) => {
   const [subTab, setSubTab] = useState(activeSubTab || 'logs');
   useEffect(() => {
     if (activeSubTab) setSubTab(activeSubTab);
   }, [activeSubTab]);
 
+  const handleSelect = (key) => {
+    setSubTab(key);
+    if (onSubTabChange) onSubTabChange(key);
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bgBase }}>
       <View style={styles.subTabBar}>
         <TouchableOpacity
-          onPress={() => setSubTab('logs')}
+          onPress={() => handleSelect('logs')}
           style={[styles.subTabBtn, subTab === 'logs' && styles.subTabActive]}
         >
           <Activity size={14} color={subTab === 'logs' ? '#fff' : COLORS.textSecondary} />
           <Text style={[styles.subTabTxt, subTab === 'logs' && styles.subTabTxtActive]}>Agent Logs</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => setSubTab('upload')}
+          onPress={() => handleSelect('upload')}
           style={[styles.subTabBtn, subTab === 'upload' && styles.subTabActive]}
         >
           <UploadCloud size={14} color={subTab === 'upload' ? '#fff' : COLORS.textSecondary} />
@@ -121,6 +136,7 @@ const AdminShell = () => {
 
   const [activeRoute, setActiveRoute] = useState('Dashboard');
   const [activeTitle, setActiveTitle] = useState('Dashboard');
+  const [activeDrawerKey, setActiveDrawerKey] = useState('Dashboard');
   const [pipelineSubTab, setPipelineSubTab] = useState('leads');
   const [opsSubTab, setOpsSubTab] = useState('logs');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -130,8 +146,15 @@ const AdminShell = () => {
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
 
   const navigateTo = (routeName, subTab) => {
-    if (routeName === 'Pipeline' && subTab) setPipelineSubTab(subTab);
-    if (routeName === 'Ops' && subTab) setOpsSubTab(subTab);
+    if (routeName === 'Pipeline' && subTab) {
+      setPipelineSubTab(subTab);
+      setActiveTitle(PIPELINE_LABELS[subTab] || 'Leads');
+      setActiveDrawerKey(PIPELINE_KEYS[subTab] || 'Leads');
+    } else if (routeName === 'Ops' && subTab) {
+      setOpsSubTab(subTab);
+      setActiveTitle(OPS_LABELS[subTab] || 'Agent Logs');
+      setActiveDrawerKey(OPS_KEYS[subTab] || 'Logs');
+    }
     if (navigationRef.isReady()) {
       navigationRef.navigate(routeName);
     }
@@ -171,43 +194,84 @@ const AdminShell = () => {
 
   useEffect(() => {
     if (!socket) return;
-    const onBatch = (data) => {
-      const title = 'Batch Uploaded';
-      const message = data?.batchName ? `Imported ${data.batchName}` : 'New contact batch imported';
+    const pushAlert = ({ idPrefix, type, title, message, path, notifyPhone = true }) => {
       setNotifications((prev) => [
         {
-          id: `batch_${Date.now()}`,
-          type: 'workflow',
+          id: `${idPrefix}_${Date.now()}`,
+          type,
           title,
           message,
           time: new Date(),
-          path: 'Ops',
+          path,
         },
         ...prev,
       ].slice(0, 25));
-      sendLocalPhoneNotification({ title, body: message, data: { route: 'Ops' } });
+      if (notifyPhone) {
+        sendLocalPhoneNotification({ title, body: message, data: { route: path } });
+      }
     };
-    const onLead = () => {
-      const title = 'Lead Activity';
-      const message = 'A new lead or conversion was updated.';
-      setNotifications((prev) => [
-        {
-          id: `lead_${Date.now()}`,
-          type: 'lead',
-          title,
-          message,
-          time: new Date(),
-          path: 'Pipeline',
-        },
-        ...prev,
-      ].slice(0, 25));
-      sendLocalPhoneNotification({ title, body: message, data: { route: 'Pipeline' } });
-    };
+
+    const onBatch = (data) =>
+      pushAlert({
+        idPrefix: 'batch',
+        type: 'workflow',
+        title: 'Batch Uploaded',
+        message: data?.batchName ? `Imported ${data.batchName}` : 'New contact batch imported',
+        path: 'Ops',
+      });
+    const onLeadCreated = (data) =>
+      pushAlert({
+        idPrefix: 'leadc',
+        type: 'lead',
+        title: 'New Lead Generated',
+        message: data?.agentName ? `${data.agentName} generated a new lead.` : 'A new lead was created.',
+        path: 'Pipeline',
+      });
+    const onLeadUpdated = (data) =>
+      pushAlert({
+        idPrefix: 'leadu',
+        type: 'lead',
+        title: 'Lead Activity',
+        message: data?.agentName ? `${data.agentName} updated a lead.` : 'A lead or conversion was updated.',
+        path: 'Pipeline',
+      });
+    const onContactDisposed = (data) =>
+      pushAlert({
+        idPrefix: 'disp',
+        type: 'workflow',
+        title: 'Call Disposed',
+        message: `${data?.agentName || 'An agent'} marked a contact as ${data?.disposition || 'disposed'}.`,
+        path: 'Pipeline',
+        notifyPhone: false,
+      });
+    const onAgentStatus = (data) =>
+      pushAlert({
+        idPrefix: 'agent',
+        type: 'workflow',
+        title: 'Agent Status Updated',
+        message:
+          data?.action === 'start-break'
+            ? `Agent started ${data.activeBreakType || ''} break.`
+            : data?.action === 'end-break'
+            ? 'Agent resumed work from break.'
+            : 'Agent session status updated.',
+        path: 'Ops',
+        notifyPhone: false,
+      });
+
     socket.on('batch_uploaded', onBatch);
-    socket.on('lead_disposed', onLead);
+    socket.on('lead_created', onLeadCreated);
+    socket.on('lead_disposed', onLeadUpdated);
+    socket.on('lead_updated', onLeadUpdated);
+    socket.on('contact_disposed', onContactDisposed);
+    socket.on('agent_status_changed', onAgentStatus);
     return () => {
       socket.off('batch_uploaded', onBatch);
-      socket.off('lead_disposed', onLead);
+      socket.off('lead_created', onLeadCreated);
+      socket.off('lead_disposed', onLeadUpdated);
+      socket.off('lead_updated', onLeadUpdated);
+      socket.off('contact_disposed', onContactDisposed);
+      socket.off('agent_status_changed', onAgentStatus);
     };
   }, [socket]);
 
@@ -250,6 +314,10 @@ const AdminShell = () => {
               paddingBottom: bottomPadding,
               paddingTop: 6,
               elevation: 14,
+              shadowColor: '#0f172a',
+              shadowOffset: { width: 0, height: -4 },
+              shadowOpacity: 0.06,
+              shadowRadius: 10,
             },
             tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
           }}
@@ -260,14 +328,16 @@ const AdminShell = () => {
               focus: () => {
                 setActiveRoute('Dashboard');
                 setActiveTitle('Dashboard');
+                setActiveDrawerKey('Dashboard');
               },
             }}
             options={{
               tabBarLabel: 'Home',
               tabBarIcon: ({ color, size }) => <LayoutDashboard size={size} color={color} />,
             }}
-            component={DashboardScreen}
-          />
+          >
+            {() => <DashboardScreen onNavigate={navigateTo} />}
+          </Tab.Screen>
 
           <Tab.Screen
             name="Users"
@@ -275,6 +345,7 @@ const AdminShell = () => {
               focus: () => {
                 setActiveRoute('Users');
                 setActiveTitle('Users');
+                setActiveDrawerKey('Users');
               },
             }}
             options={{
@@ -289,7 +360,8 @@ const AdminShell = () => {
             listeners={{
               focus: () => {
                 setActiveRoute('Pipeline');
-                setActiveTitle('Leads');
+                setActiveTitle(PIPELINE_LABELS[pipelineSubTab] || 'Leads');
+                setActiveDrawerKey(PIPELINE_KEYS[pipelineSubTab] || 'Leads');
               },
             }}
             options={{
@@ -297,7 +369,16 @@ const AdminShell = () => {
               tabBarIcon: ({ color, size }) => <Star size={size} color={color} />,
             }}
           >
-            {() => <AdminPipelineHub activeSubTab={pipelineSubTab} />}
+            {() => (
+              <AdminPipelineHub
+                activeSubTab={pipelineSubTab}
+                onSubTabChange={(key) => {
+                  setPipelineSubTab(key);
+                  setActiveTitle(PIPELINE_LABELS[key] || 'Leads');
+                  setActiveDrawerKey(PIPELINE_KEYS[key] || 'Leads');
+                }}
+              />
+            )}
           </Tab.Screen>
 
           <Tab.Screen
@@ -305,7 +386,8 @@ const AdminShell = () => {
             listeners={{
               focus: () => {
                 setActiveRoute('Ops');
-                setActiveTitle('Logs');
+                setActiveTitle(OPS_LABELS[opsSubTab] || 'Agent Logs');
+                setActiveDrawerKey(OPS_KEYS[opsSubTab] || 'Logs');
               },
             }}
             options={{
@@ -313,7 +395,16 @@ const AdminShell = () => {
               tabBarIcon: ({ color, size }) => <Activity size={size} color={color} />,
             }}
           >
-            {() => <AdminOpsHub activeSubTab={opsSubTab} />}
+            {() => (
+              <AdminOpsHub
+                activeSubTab={opsSubTab}
+                onSubTabChange={(key) => {
+                  setOpsSubTab(key);
+                  setActiveTitle(OPS_LABELS[key] || 'Agent Logs');
+                  setActiveDrawerKey(OPS_KEYS[key] || 'Logs');
+                }}
+              />
+            )}
           </Tab.Screen>
 
           <Tab.Screen
@@ -322,6 +413,7 @@ const AdminShell = () => {
               focus: () => {
                 setActiveRoute('Reports');
                 setActiveTitle('Reports');
+                setActiveDrawerKey('Reports');
               },
             }}
             options={{
@@ -337,6 +429,7 @@ const AdminShell = () => {
               focus: () => {
                 setActiveRoute('Profile');
                 setActiveTitle('Profile');
+                setActiveDrawerKey('Profile');
               },
             }}
             options={{
@@ -355,6 +448,7 @@ const AdminShell = () => {
         user={user}
         items={drawerItems}
         activeRoute={activeRoute}
+        activeKey={activeDrawerKey}
         onNavigate={navigateTo}
         onOpenProfile={() => navigateTo('Profile')}
         onLogout={logout}

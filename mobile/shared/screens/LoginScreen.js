@@ -109,8 +109,8 @@ const LoginScreen = ({ appTitle = 'Nexus CRM.', appBadge = 'WORKSPACE', logoSour
               </View>
             </View>
 
-            {/* Crisp White Enterprise Card */}
-            <View style={styles.whiteCard}>
+            {/* Transparent Direct Form on Gradient (No White Container) */}
+            <View style={styles.formContainer}>
               {mode !== 'login' && (
                 <View style={styles.cardTopRow}>
                   <View style={styles.modePill}>
@@ -119,24 +119,30 @@ const LoginScreen = ({ appTitle = 'Nexus CRM.', appBadge = 'WORKSPACE', logoSour
                 </View>
               )}
 
-              <Text style={styles.cardTitle}>{cardHeading}</Text>
-              <Text style={styles.cardSubtitle}>
-                {mode === 'login'
-                  ? 'Enter your authorized enterprise credentials to access your session.'
-                  : 'Enter your work email to receive a single-use password reset link.'}
-              </Text>
+              {mode === 'forgot' ? (
+                <>
+                  <Text style={styles.cardTitle}>{cardHeading}</Text>
+                  <Text style={styles.cardSubtitle}>
+                    Enter your work email to receive a single-use password reset link.
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.loginSubtitle}>
+                  Enter your authorized credentials to access your workspace.
+                </Text>
+              )}
 
               {!!error && (
-                <View style={[styles.alertBox, { backgroundColor: '#fef2f2', borderColor: '#fecaca' }]}>
-                  <ShieldAlert size={16} color={COLORS.danger} />
-                  <Text style={[styles.alertText, { color: '#b91c1c' }]}>{error}</Text>
+                <View style={[styles.alertBox, { backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: 'rgba(248, 113, 113, 0.55)' }]}>
+                  <ShieldAlert size={16} color="#fca5a5" />
+                  <Text style={[styles.alertText, { color: '#fee2e2' }]}>{error}</Text>
                 </View>
               )}
 
               {!!successMsg && (
-                <View style={[styles.alertBox, { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0' }]}>
-                  <CheckCircle2 size={16} color={COLORS.success} />
-                  <Text style={[styles.alertText, { color: '#047857' }]}>{successMsg}</Text>
+                <View style={[styles.alertBox, { backgroundColor: 'rgba(16, 185, 129, 0.2)', borderColor: 'rgba(52, 211, 153, 0.55)' }]}>
+                  <CheckCircle2 size={16} color="#6ee7b7" />
+                  <Text style={[styles.alertText, { color: '#d1fae5' }]}>{successMsg}</Text>
                 </View>
               )}
 
@@ -145,12 +151,12 @@ const LoginScreen = ({ appTitle = 'Nexus CRM.', appBadge = 'WORKSPACE', logoSour
                   {mode === 'login' ? 'WORK EMAIL / USERNAME' : 'WORK EMAIL'}
                 </Text>
                 <View style={styles.inputWrap}>
-                  <Mail size={16} color="#94a3b8" style={styles.leftIcon} />
+                  <Mail size={16} color="#67e8f9" style={styles.leftIcon} />
                   <TextInput
                     value={identifier}
                     onChangeText={setIdentifier}
                     placeholder="name@company.com"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="rgba(226, 232, 240, 0.52)"
                     autoCapitalize="none"
                     keyboardType="email-address"
                     style={styles.input}
@@ -168,21 +174,21 @@ const LoginScreen = ({ appTitle = 'Nexus CRM.', appBadge = 'WORKSPACE', logoSour
                     </TouchableOpacity>
                   </View>
                   <View style={styles.inputWrap}>
-                    <Lock size={16} color="#94a3b8" style={styles.leftIcon} />
+                    <Lock size={16} color="#67e8f9" style={styles.leftIcon} />
                     <TextInput
                       value={password}
                       onChangeText={setPassword}
                       placeholder="••••••••"
-                      placeholderTextColor="#94a3b8"
+                      placeholderTextColor="rgba(226, 232, 240, 0.52)"
                       secureTextEntry={!showPass}
-                      style={[styles.input, { paddingRight: 42 }]}
+                      style={[styles.input, { paddingRight: 44 }]}
                       editable={!loading}
                     />
                     <TouchableOpacity
                       onPress={() => setShowPass((p) => !p)}
                       style={styles.eyeBtn}
                     >
-                      {showPass ? <EyeOff size={17} color="#64748b" /> : <Eye size={17} color="#64748b" />}
+                      {showPass ? <EyeOff size={17} color="#e0f2fe" /> : <Eye size={17} color="#cbd5e1" />}
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -192,12 +198,12 @@ const LoginScreen = ({ appTitle = 'Nexus CRM.', appBadge = 'WORKSPACE', logoSour
                 title={mode === 'login' ? 'Enter Workspace' : 'Send Reset Link'}
                 loading={loading}
                 onPress={mode === 'login' ? handleLogin : handleForgot}
-                style={{ marginTop: 8 }}
+                style={{ marginTop: 10 }}
               />
 
               {mode === 'forgot' && (
                 <TouchableOpacity onPress={() => switchMode('login')} style={styles.backRow}>
-                  <ArrowLeft size={14} color={COLORS.primary} />
+                  <ArrowLeft size={14} color="#67e8f9" />
                   <Text style={styles.switchLink}>Back to Login</Text>
                 </TouchableOpacity>
               )}
@@ -216,12 +222,12 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
   },
   brandHeader: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   logoImage: {
     width: 140,
@@ -249,54 +255,61 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1,
   },
-  whiteCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 22,
-    padding: 22,
-    shadowColor: '#020617',
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.35,
-    shadowRadius: 30,
-    elevation: 10,
+  formContainer: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    paddingHorizontal: 2,
   },
   cardTopRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   modePill: {
-    backgroundColor: 'rgba(37, 99, 235, 0.1)',
-    paddingHorizontal: 10,
+    backgroundColor: 'rgba(34, 211, 238, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 211, 238, 0.35)',
+    paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 999,
   },
   modePillText: {
-    color: COLORS.primaryDark,
+    color: '#67e8f9',
     fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
   cardTitle: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '800',
-    color: COLORS.textPrimary,
+    color: '#ffffff',
+    textAlign: 'center',
     marginBottom: 4,
   },
   cardSubtitle: {
-    fontSize: 12.5,
-    color: COLORS.textMuted,
-    lineHeight: 18,
-    marginBottom: 18,
+    fontSize: 13,
+    color: 'rgba(226, 232, 240, 0.78)',
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 20,
+  },
+  loginSubtitle: {
+    fontSize: 13,
+    color: 'rgba(224, 242, 254, 0.76)',
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 22,
   },
   alertBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 10,
+    padding: 11,
+    borderRadius: 12,
     borderWidth: 1,
-    marginBottom: 14,
+    marginBottom: 15,
   },
   alertText: {
     flex: 1,
@@ -304,7 +317,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   fieldBlock: {
-    marginBottom: 13,
+    marginBottom: 15,
   },
   labelRow: {
     flexDirection: 'row',
@@ -314,20 +327,15 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: COLORS.textSecondary,
-    letterSpacing: 0.7,
-    marginBottom: 6,
+    color: 'rgba(224, 242, 254, 0.92)',
+    letterSpacing: 0.8,
+    marginBottom: 7,
   },
   inlineLink: {
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.primary,
-    marginBottom: 6,
-  },
-  hintText: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    marginBottom: 6,
+    fontWeight: '700',
+    color: '#67e8f9',
+    marginBottom: 7,
   },
   inputWrap: {
     position: 'relative',
@@ -335,45 +343,36 @@ const styles = StyleSheet.create({
   },
   leftIcon: {
     position: 'absolute',
-    left: 12,
+    left: 14,
     zIndex: 2,
   },
   input: {
-    height: 44,
-    backgroundColor: '#f8fafc',
+    height: 48,
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
     borderWidth: 1.5,
-    borderColor: '#e2e8f0',
-    borderRadius: 10,
-    paddingLeft: 38,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    borderRadius: 12,
+    paddingLeft: 42,
     paddingRight: 14,
-    fontSize: 14,
-    color: COLORS.textPrimary,
+    fontSize: 14.5,
+    color: '#ffffff',
   },
   eyeBtn: {
     position: 'absolute',
     right: 10,
     padding: 6,
   },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 14,
-  },
-  switchMuted: {
-    fontSize: 12.5,
-    color: '#475569',
-  },
   switchLink: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: COLORS.primary,
+    color: '#67e8f9',
   },
   backRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    marginTop: 14,
+    gap: 6,
+    marginTop: 16,
   },
 });
 

@@ -8,6 +8,7 @@ import {
   RefreshControl,
   StyleSheet,
 } from 'react-native';
+import { useSocket } from '../contexts/SocketContext';
 import api from '../services/api';
 import { COLORS } from '../theme';
 import { GlassCard, StatCard, Badge, EmptyState, formatDateTime } from '../components/UI';
@@ -24,16 +25,19 @@ function fmtDuration(seconds) {
 }
 
 const AgentLogsScreen = () => {
+  const { socket } = useSocket();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [nowTick, setNowTick] = useState(Date.now());
 
-  const fetchLogs = useCallback(async () => {
-    setLoading(true);
+  const fetchLogs = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/agent-logs/admin-logs');
       setLogs(res.data || []);
+      setNowTick(Date.now());
     } catch {
       // Keep previous logs
     } finally {
@@ -44,6 +48,19 @@ const AgentLogsScreen = () => {
   useEffect(() => {
     fetchLogs();
   }, [fetchLogs]);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 15000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    const h = () => fetchLogs(true);
+    const events = ['agent_status_changed', 'users_updated', 'dashboard_update'];
+    events.forEach((e) => socket.on(e, h));
+    return () => events.forEach((e) => socket.off(e, h));
+  }, [socket, fetchLogs]);
 
   const activeCount = logs.filter((l) => !l.logoutAt).length;
   const breakCount = logs.filter((l) => !l.logoutAt && l.activeBreakType).length;
@@ -134,7 +151,7 @@ const AgentLogsScreen = () => {
           const isOnline = !item.logoutAt;
           const gross = Math.max(
             0,
-            Math.floor(((item.logoutAt ? new Date(item.logoutAt).getTime() : Date.now()) - new Date(item.loginAt).getTime()) / 1000)
+            Math.floor(((item.logoutAt ? new Date(item.logoutAt).getTime() : nowTick) - new Date(item.loginAt).getTime()) / 1000)
           );
           const netWork = item.logoutAt ? item.totalWorkTime : Math.max(0, gross - (item.lunchDuration + item.bioDuration + item.teaDuration));
 

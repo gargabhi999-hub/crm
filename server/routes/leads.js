@@ -393,11 +393,13 @@ router.get('/my-leads', verify, authorize(['superadmin', 'agent', 'tl', 'admin']
 
 router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
   try {
-    const { agentId, convertedFrom, convertedTo, minAmount, maxAmount, status, source } = req.query;
+    const { agentId, convertedFrom, convertedTo, minAmount, maxAmount, status, source, refresh } = req.query;
     const cacheKey = `stats_${req.user.id}_${req.user.role}_${agentId || 'all'}_${convertedFrom || ''}_${convertedTo || ''}_${minAmount || ''}_${maxAmount || ''}_${status || ''}_${source || ''}`;
-    const cached = await getCachedStats(cacheKey);
-    if (cached) {
-      return res.json(cached);
+    if (refresh !== 'true') {
+      const cached = await getCachedStats(cacheKey);
+      if (cached) {
+        return res.json(cached);
+      }
     }
 
     let whereQuery = {};

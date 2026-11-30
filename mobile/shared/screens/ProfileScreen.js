@@ -15,6 +15,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
+import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle, G, Rect, Polyline, Line, Text as SvgText } from 'react-native-svg';
 import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
@@ -368,7 +369,7 @@ const ProfileScreen = ({ onAvatarChanged }) => {
   const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
-    const id = setInterval(() => setLiveTick(Date.now()), 15000);
+    const id = setInterval(() => setLiveTick(Date.now()), 5000);
     return () => clearInterval(id);
   }, []);
 
@@ -420,11 +421,12 @@ const ProfileScreen = ({ onAvatarChanged }) => {
       const { contactQs, leadQs, trendDays } = getDateQueries();
       const refreshParam = forceFresh ? 'refresh=true' : '';
       const cUrl = `/contacts/stats${contactQs}${refreshParam ? (contactQs ? `&${refreshParam}` : `?${refreshParam}`) : ''}`;
+      const lUrl = `/leads/stats${leadQs}${refreshParam ? (leadQs ? `&${refreshParam}` : `?${refreshParam}`) : ''}`;
       const pUrl = `/users/profile?trendDays=${trendDays}${refreshParam ? `&${refreshParam}` : ''}`;
 
       const [cRes, lRes, pRes] = await Promise.all([
         api.get(cUrl),
-        api.get(`/leads/stats${leadQs}`),
+        api.get(lUrl),
         api.get(pUrl),
       ]);
 
@@ -447,6 +449,12 @@ const ProfileScreen = ({ onAvatarChanged }) => {
     fetchProfileStats();
   }, [fetchProfileStats]);
 
+  useFocusEffect(
+    useCallback(() => {
+      fetchProfileStats(true, true);
+    }, [fetchProfileStats])
+  );
+
   useEffect(() => {
     if (!socket) return;
     const events = [
@@ -465,8 +473,23 @@ const ProfileScreen = ({ onAvatarChanged }) => {
     return () => events.forEach((e) => socket.off(e, handler));
   }, [socket, fetchProfileStats]);
 
-  const handlePickPhoto = async () => {
+  const applySelectedAvatar = async (uri) => {
+    setAvatarUri(uri);
+    if (uri) {
+      await SecureStore.setItemAsync(getProfileAvatarKey(user), uri);
+    } else {
+      await SecureStore.deleteItemAsync(getProfileAvatarKey(user)).catch(() => {});
+    }
+    if (onAvatarChanged) onAvatarChanged();
+  };
+
+  const launchGallery = async () => {
     try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Needed', 'Please allow photo library access to pick a profile photo.');
+        return;
+      }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
@@ -474,14 +497,47 @@ const ProfileScreen = ({ onAvatarChanged }) => {
         quality: 0.7,
       });
       if (!res.canceled && res.assets?.[0]?.uri) {
-        const uri = res.assets[0].uri;
-        setAvatarUri(uri);
-        await SecureStore.setItemAsync(getProfileAvatarKey(user), uri);
-        if (onAvatarChanged) onAvatarChanged();
+        await applySelectedAvatar(res.assets[0].uri);
       }
     } catch {
       Alert.alert('Photo Error', 'Could not update profile photo.');
     }
+  };
+
+  const launchCamera = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Needed', 'Please allow camera access to take a profile photo.');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+      if (!res.canceled && res.assets?.[0]?.uri) {
+        await applySelectedAvatar(res.assets[0].uri);
+      }
+    } catch {
+      Alert.alert('Photo Error', 'Could not capture profile photo.');
+    }
+  };
+
+  const handlePickPhoto = () => {
+    const actions = [
+      { text: 'Choose from Gallery', onPress: launchGallery },
+      { text: 'Take Photo', onPress: launchCamera },
+    ];
+    if (avatarUri) {
+      actions.push({
+        text: 'Remove Photo',
+        style: 'destructive',
+        onPress: () => applySelectedAvatar(null),
+      });
+    }
+    actions.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Profile Photo', 'Update your profile photo', actions);
   };
 
   const handleSaveProfile = async () => {
@@ -499,7 +555,7 @@ const ProfileScreen = ({ onAvatarChanged }) => {
         await updateUser(res.data.user);
       }
       setEditOpen(false);
-      fetchProfileStats(true);
+      await fetchProfileStats(true, true);
       Alert.alert('Profile Updated', 'Your profile details have been saved.');
     } catch (err) {
       Alert.alert('Update Error', err.response?.data?.error || 'Could not update profile.');
@@ -515,9 +571,19 @@ const ProfileScreen = ({ onAvatarChanged }) => {
         type,
         startTime: res.data?.activeBreakStart || new Date().toISOString(),
       });
-      fetchProfileStats(true);
+      fetchProfileStats(true, true);
     } catch (err) {
       Alert.alert('Break Error', err.response?.data?.error || 'Could not start break.');
+    }
+  };
+
+  const handleEndBreak = async () => {
+    try {
+      await api.post('/agent-logs/end-break');
+      setActiveBreak(null);
+      fetchProfileStats(true, true);
+    } catch (err) {
+      Alert.alert('Break Error', err.response?.data?.error || 'Could not end break.');
     }
   };
 
@@ -527,13 +593,22 @@ const ProfileScreen = ({ onAvatarChanged }) => {
   const dailyTrend = profileData?.dailyTrend || [];
   const trendSummary = profileData?.trendSummary || null;
   const currentSession = workLogs.find((l) => !l.logoutAt) || workLogs[0];
+  const ongoingBreakType = activeBreak?.type || currentSession?.activeBreakType || null;
+  const ongoingBreakStart = activeBreak?.startTime || currentSession?.activeBreakStart || null;
+  const ongoingBreakSecs =
+    ongoingBreakType && ongoingBreakStart
+      ? Math.max(0, Math.floor((liveTick - new Date(ongoingBreakStart).getTime()) / 1000))
+      : 0;
   const liveShiftSecs = currentSession
     ? currentSession.logoutAt
       ? currentSession.totalWorkTime
       : Math.max(
           0,
           Math.floor((liveTick - new Date(currentSession.loginAt).getTime()) / 1000) -
-            ((currentSession.lunchDuration || 0) + (currentSession.bioDuration || 0) + (currentSession.teaDuration || 0))
+            ((currentSession.lunchDuration || 0) +
+              (currentSession.bioDuration || 0) +
+              (currentSession.teaDuration || 0) +
+              ongoingBreakSecs)
         )
     : 0;
 
@@ -578,7 +653,7 @@ const ProfileScreen = ({ onAvatarChanged }) => {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => fetchProfileStats()} />}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => fetchProfileStats(false, true)} />}
     >
       {/* Profile Identity Card */}
       <LinearGradient
@@ -755,13 +830,35 @@ const ProfileScreen = ({ onAvatarChanged }) => {
               <TouchableOpacity
                 key={b.key}
                 onPress={() => handleStartBreak(b.key)}
-                disabled={Boolean(activeBreak)}
-                style={[styles.breakActionBtn, { borderColor: `${b.color}40`, backgroundColor: `${b.color}10`, opacity: activeBreak ? 0.5 : 1 }]}
+                disabled={Boolean(ongoingBreakType)}
+                style={[styles.breakActionBtn, { borderColor: `${b.color}40`, backgroundColor: `${b.color}10`, opacity: ongoingBreakType ? 0.5 : 1 }]}
               >
                 <Text style={[styles.breakActionTxt, { color: b.color }]}>{b.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
+
+          {!!ongoingBreakType && (
+            <TouchableOpacity
+              onPress={handleEndBreak}
+              style={{
+                backgroundColor: '#fef3c7',
+                borderWidth: 1,
+                borderColor: '#f59e0b',
+                borderRadius: 10,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#92400e', textTransform: 'capitalize' }}>
+                On {ongoingBreakType} Break · {fmtSecs(ongoingBreakSecs)}
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '900', color: '#b45309' }}>End Break</Text>
+            </TouchableOpacity>
+          )}
 
           {currentSession && (
             <>
@@ -771,15 +868,21 @@ const ProfileScreen = ({ onAvatarChanged }) => {
               <View style={styles.breakStatsRow}>
                 <View style={styles.breakChip}>
                   <Text style={styles.breakChipLbl}>Lunch</Text>
-                  <Text style={styles.breakChipVal}>{fmtSecs(currentSession.lunchDuration)}</Text>
+                  <Text style={styles.breakChipVal}>
+                    {fmtSecs((currentSession.lunchDuration || 0) + (ongoingBreakType === 'lunch' ? ongoingBreakSecs : 0))}
+                  </Text>
                 </View>
                 <View style={styles.breakChip}>
                   <Text style={styles.breakChipLbl}>Tea</Text>
-                  <Text style={styles.breakChipVal}>{fmtSecs(currentSession.teaDuration)}</Text>
+                  <Text style={styles.breakChipVal}>
+                    {fmtSecs((currentSession.teaDuration || 0) + (ongoingBreakType === 'tea' ? ongoingBreakSecs : 0))}
+                  </Text>
                 </View>
                 <View style={styles.breakChip}>
                   <Text style={styles.breakChipLbl}>Bio</Text>
-                  <Text style={styles.breakChipVal}>{fmtSecs(currentSession.bioDuration)}</Text>
+                  <Text style={styles.breakChipVal}>
+                    {fmtSecs((currentSession.bioDuration || 0) + (ongoingBreakType === 'bio' ? ongoingBreakSecs : 0))}
+                  </Text>
                 </View>
               </View>
             </>

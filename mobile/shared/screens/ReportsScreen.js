@@ -11,6 +11,7 @@ import {
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useAuth } from '../contexts/AuthContext';
+import { useSocket } from '../contexts/SocketContext';
 import api, { getApiBaseUrl, getAccessToken } from '../services/api';
 import { COLORS } from '../theme';
 import { GlassCard, StatCard, GradientButton, formatCurrency } from '../components/UI';
@@ -31,6 +32,7 @@ function fmtDate(d) {
 
 const ReportsScreen = () => {
   const { user } = useAuth();
+  const { socket } = useSocket();
   const isSuperAdmin = user?.role === 'superadmin';
 
   const [reportType, setReportType] = useState('all-leads');
@@ -79,8 +81,8 @@ const ReportsScreen = () => {
     api.get(`/reports/agents${qs}`).then((r) => setAgents(r.data || [])).catch(() => {});
   }, [isSuperAdmin, selectedAdmin]);
 
-  const fetchReport = useCallback(async () => {
-    setLoading(true);
+  const fetchReport = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (selectedAdmin) params.append('adminId', selectedAdmin);
@@ -108,6 +110,23 @@ const ReportsScreen = () => {
   useEffect(() => {
     fetchReport();
   }, [fetchReport]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const h = () => fetchReport(true);
+    const events = [
+      'contact_disposed',
+      'lead_disposed',
+      'lead_created',
+      'lead_updated',
+      'contacts_updated',
+      'batch_uploaded',
+      'agent_status_changed',
+      'dashboard_update',
+    ];
+    events.forEach((e) => socket.on(e, h));
+    return () => events.forEach((e) => socket.off(e, h));
+  }, [socket, fetchReport]);
 
   const handleExport = async () => {
     setExporting(true);

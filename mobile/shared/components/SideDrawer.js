@@ -30,6 +30,7 @@ const SideDrawer = ({
   user,
   items = [],
   activeRoute,
+  activeKey,
   onNavigate,
   onOpenProfile,
   onLogout,
@@ -45,7 +46,7 @@ const SideDrawer = ({
     if (!user) return;
     SecureStore.getItemAsync(getProfileAvatarKey(user))
       .then((uri) => setLocalAvatar(uri || null))
-      .catch(() => {});
+      .catch(() => { });
   }, [user, visible, avatarRefreshKey]);
 
   useEffect(() => {
@@ -84,14 +85,6 @@ const SideDrawer = ({
 
   const avatarUri = user?.avatar || user?.profileImage || user?.image || localAvatar;
   const initials = getNameInitials(user?.name || user?.username);
-  const roleLabel =
-    user?.role === 'superadmin'
-      ? 'Super Admin'
-      : user?.role === 'admin'
-      ? 'Admin'
-      : user?.role === 'tl'
-      ? 'Team Leader'
-      : 'Agent';
 
   return (
     <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
@@ -111,15 +104,15 @@ const SideDrawer = ({
             },
           ]}
         >
-          {/* Top Staff Face / Avatar Section - Tap to open Profile */}
+          {/* Top Staff Face / Avatar Section - Light Mode Theme (Tap to open Profile) */}
           <LinearGradient
-            colors={GRADIENTS.nexusBg}
+            colors={['#ffffff', '#f0f7ff']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.profileHeader}
           >
             <TouchableOpacity onPress={onClose} style={styles.closeIconBtn} accessibilityLabel="Close menu">
-              <X size={18} color="rgba(255,255,255,0.85)" />
+              <X size={18} color={COLORS.textSecondary} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -152,9 +145,6 @@ const SideDrawer = ({
                   {user?.email || user?.username || ''}
                 </Text>
                 <View style={styles.roleRow}>
-                  <View style={styles.rolePill}>
-                    <Text style={styles.rolePillText}>{roleLabel}</Text>
-                  </View>
                   <Text style={styles.viewProfileHint}>View Profile →</Text>
                 </View>
               </View>
@@ -170,7 +160,7 @@ const SideDrawer = ({
             <Text style={styles.sectionLabel}>NAVIGATION</Text>
             {items.map((item) => {
               const Icon = item.icon;
-              const active = activeRoute === item.route;
+              const active = item.key && activeKey ? activeKey === item.key : activeRoute === item.route;
               return (
                 <TouchableOpacity
                   key={item.key || item.route}
@@ -238,6 +228,8 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     marginBottom: 8,
     position: 'relative',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
   },
   closeIconBtn: {
     position: 'absolute',
@@ -246,7 +238,9 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
@@ -262,9 +256,10 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     borderWidth: 2,
-    borderColor: 'rgba(34, 211, 238, 0.7)',
+    borderColor: COLORS.primary,
     padding: 2,
     position: 'relative',
+    backgroundColor: '#ffffff',
   },
   avatarImg: {
     width: '100%',
@@ -293,43 +288,27 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: '#10b981',
     borderWidth: 2,
-    borderColor: '#0b224f',
+    borderColor: '#ffffff',
   },
   userName: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#ffffff',
+    color: COLORS.textPrimary,
   },
   userEmail: {
     fontSize: 11.5,
-    color: 'rgba(226, 232, 240, 0.78)',
+    color: COLORS.textSecondary,
     marginTop: 1,
   },
   roleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 7,
-    flexWrap: 'wrap',
-  },
-  rolePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(34, 211, 238, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(34, 211, 238, 0.35)',
-  },
-  rolePillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#e0f2fe',
-    textTransform: 'uppercase',
+    marginTop: 6,
   },
   viewProfileHint: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#67e8f9',
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.primary,
   },
   navScroll: {
     flex: 1,

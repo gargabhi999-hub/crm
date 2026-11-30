@@ -66,9 +66,9 @@ function createUsersRouter(io) {
         }),
       ]);
 
-      // Build daily trend scoped by role
-      const windowStart = new Date();
-      windowStart.setHours(0, 0, 0, 0);
+      // Build daily trend scoped by role aligned to Asia/Kolkata timezone
+      const istTodayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const windowStart = new Date(`${istTodayStr}T00:00:00+05:30`);
       windowStart.setDate(windowStart.getDate() - (trendDays - 1));
 
       let scopeClause = 'is_deleted = false AND disposed_at >= $1';
@@ -113,12 +113,10 @@ function createUsersRouter(io) {
       let totalRevenue = 0;
 
       for (let i = trendDays - 1; i >= 0; i -= 1) {
-        const d = new Date();
+        const d = new Date(`${istTodayStr}T12:00:00+05:30`);
         d.setDate(d.getDate() - i);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        const key = `${yyyy}-${mm}-${dd}`;
+        const key = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const [, mm, dd] = key.split('-');
         const row = trendMap.get(key) || {};
         const calls = Number(row.calls || 0);
         const leads = Number(row.leads || 0);
@@ -132,7 +130,7 @@ function createUsersRouter(io) {
 
         dailyTrend.push({
           day: key,
-          label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+          label: d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Kolkata' }),
           shortDate: `${dd}/${mm}`,
           calls,
           leads,
