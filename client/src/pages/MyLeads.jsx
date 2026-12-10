@@ -2022,10 +2022,10 @@ const MyLeads = () => {
         />
       )}
 
-      {/* ── HISTORY MODAL ── */}
+      {/* ── HISTORY DRAWER ── */}
       {historyContact && createPortal(
-        <div className="status-modal-overlay animate-fade-in" onClick={() => { setHistoryContact(null); setSelectedHistoryIds([]); restoreScrollPosition(); }} style={{ zIndex: 1000000 }}>
-          <div className="status-modal-content animate-scale-up" style={{ maxWidth: 620 }} onClick={e => e.stopPropagation()}>
+        <div className="status-modal-overlay" onClick={() => { setHistoryContact(null); setSelectedHistoryIds([]); restoreScrollPosition(); }} style={{ zIndex: 1000000 }}>
+          <div className="status-modal-content" onClick={e => e.stopPropagation()}>
             <div className="status-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div className="status-icon-wrapper" style={{ background: '#8b5cf615', color: '#8b5cf6', width: 50, height: 50, minWidth: 50, borderRadius: 14 }}>
@@ -2052,7 +2052,7 @@ const MyLeads = () => {
               </div>
             </div>
 
-            <div className="status-modal-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+            <div className="status-modal-body">
               {historyLoading ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {Array.from({ length: 3 }).map((_, idx) => (
@@ -2244,10 +2244,10 @@ const MyLeads = () => {
         />
       )}
 
-      {/* ── DUPLICATE WARNING MODAL ── */}
+      {/* ── DUPLICATE WARNING DRAWER ── */}
       {duplicateLead && createPortal(
-        <div className="status-modal-overlay animate-fade-in" style={{ zIndex: 1000000 }}>
-          <div className="status-modal-content animate-scale-up" style={{ maxWidth: 500, border: '2px solid var(--danger)' }}>
+        <div className="status-modal-overlay" style={{ zIndex: 1000015 }} onClick={() => setDuplicateLead(null)}>
+          <div className="status-modal-content" style={{ borderLeft: '2px solid var(--danger)' }} onClick={e => e.stopPropagation()}>
             <div className="status-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '24px 24px 16px', borderBottom: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div className="status-icon-wrapper" style={{ background: '#ef444415', color: '#ef4444', width: 56, height: 56, minWidth: 56, borderRadius: 14 }}>

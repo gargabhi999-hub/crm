@@ -68,50 +68,19 @@ const CharityConfirmModal = ({ lead, onClose, onSuccess }) => {
   };
 
   return createPortal(
-    <div 
-      className="detail-modal-overlay animate-fade-in" 
-      onClick={onClose}
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        width: '100vw',
-        height: '100vh',
-        background: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(8px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000000,
-        padding: '20px 16px',
-        boxSizing: 'border-box'
+    <div
+      className="crm-drawer-overlay"
+      style={{ zIndex: 1000010 }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div 
-        className="detail-modal-content animate-scale-up" 
+      <div
+        className="crm-drawer-panel"
         onClick={e => e.stopPropagation()}
-        style={{
-          background: 'var(--bg-surface)',
-          width: '100%',
-          maxWidth: '520px',
-          borderRadius: '20px',
-          boxShadow: '0 30px 90px -10px rgba(0, 0, 0, 0.5)',
-          border: '1px solid var(--border)',
-          margin: 'auto',
-          maxHeight: 'calc(100vh - 40px)',
-          overflowY: 'auto'
-        }}
       >
         {/* Modal Header */}
-        <div style={{
-          padding: '20px 24px',
-          borderBottom: '1px solid var(--border)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
+        <div className="crm-drawer-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{
               width: 44,
@@ -152,7 +121,7 @@ const CharityConfirmModal = ({ lead, onClose, onSuccess }) => {
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSubmit} style={{ padding: '20px 24px' }}>
+        <form onSubmit={handleSubmit} className="crm-drawer-body">
           {/* Reference Info Card */}
           <div style={{
             background: 'var(--bg-surface-2)',

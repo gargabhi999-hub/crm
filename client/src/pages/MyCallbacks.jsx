@@ -609,37 +609,43 @@ const MyCallbacks = () => {
         </div>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Confirmation Drawer */}
       {showModal && selectedCb && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 20 }}>
-          <div className="glass-panel animate-fade-up" style={{ maxWidth: 450, padding: '30px 24px', textAlign: 'center', boxShadow: '0 20px 50px rgba(0,0,0,0.5)' }}>
-            <div style={{ width: 64, height: 64, borderRadius: '50%', backgroundColor: '#f59e0b20', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
-              <AlertTriangle size={32} />
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowModal(false)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#d97706' }}>
+                <AlertTriangle size={18} /> Callback Time Validation
+              </h2>
+              <button className="btn btn-ghost btn-icon" onClick={() => setShowModal(false)}><X size={18} /></button>
             </div>
-            <h3 style={{ marginBottom: 12, color: '#f59e0b' }}>Callback Time Validation</h3>
-            <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 24, lineHeight: 1.6 }}>
-              <strong style={{ color: 'var(--text-primary)' }}>{selectedCb?.fields?.Name || selectedCb?.fields?.name || 'This lead'}</strong> has a callback scheduled for:
-              <br /><br />
-              <div style={{ backgroundColor: 'var(--bg-surface-2)', padding: '12px', borderRadius: '8px', margin: '12px 0', border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--primary)' }}>
-                  {new Date(selectedCb.callBackDt).toLocaleString('en-IN', {
-                    weekday: 'short',
-                    day: 'numeric',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })}
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', paddingTop: 8 }}>
+              <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                <div style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                  <AlertTriangle size={28} />
                 </div>
+                <strong style={{ color: 'var(--text-primary)' }}>{selectedCb?.fields?.Name || selectedCb?.fields?.name || 'This lead'}</strong> has a callback scheduled for:
+                <div style={{ backgroundColor: 'var(--bg-surface-2)', padding: '14px 16px', borderRadius: '12px', margin: '16px 0', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--primary)' }}>
+                    {new Date(selectedCb.callBackDt).toLocaleString('en-IN', {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </div>
+                </div>
+                The callback time has not yet arrived. Do you want to add this contact back to your workflow queue anyway?
               </div>
-              The callback time has not yet arrived. Do you want to add this contact back to your workflow queue anyway?
-            </div>
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setShowModal(false)}>
-                <X size={16} /> No, Cancel
-              </button>
-              <button className="btn btn-primary" style={{ flex: 1 }} onClick={confirmContactNow}>
-                <Check size={16} /> Yes, Add to Workflow
-              </button>
+              <div style={{ display: 'flex', gap: 10, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
+                <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setShowModal(false)}>
+                  <X size={15} /> No, Cancel
+                </button>
+                <button className="btn btn-primary" style={{ flex: 1 }} onClick={confirmContactNow}>
+                  <Check size={15} /> Add to Workflow
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -434,8 +434,8 @@ const Upload = () => {
 
       {/* Upload Result Modal */}
       {uploadResult && (
-        <div className="modal-overlay" onClick={() => setUploadResult(null)}>
-          <div className="modal-box animate-fade-in" style={{ maxWidth: 600, width: '90%' }}>
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setUploadResult(null)}>
+          <div className="modal-box modal-box--wide" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2 style={{ color: uploadResult.success ? 'var(--success)' : 'var(--danger)', display: 'flex', alignItems: 'center', gap: 10 }}>
                 {uploadResult.success ? <CheckCircle2 size={22} /> : <AlertCircle size={22} />}
@@ -444,7 +444,7 @@ const Upload = () => {
               <button className="btn btn-ghost btn-icon" onClick={() => setUploadResult(null)}><X size={18} /></button>
             </div>
             
-            <div style={{ marginBottom: 20 }}>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', marginBottom: 16 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
                 <div style={{ background: 'rgba(16,185,129,0.1)', padding: 12, borderRadius: 12, textAlign: 'center' }}>
                   <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--success)', textTransform: 'uppercase' }}>Successful</div>
@@ -461,7 +461,7 @@ const Upload = () => {
                   <h3 style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10, textTransform: 'uppercase' }}>
                     Issue Details
                   </h3>
-                  <div style={{ maxHeight: 300, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 12 }}>
+                  <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 12 }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
                       <thead style={{ background: 'var(--bg-surface-2)', position: 'sticky', top: 0 }}>
                         <tr>
@@ -498,7 +498,7 @@ const Upload = () => {
       {/* Handover Modal */}
       {handoverBatch && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setHandoverBatch(null)}>
-          <div className="modal-box animate-fade-in">
+          <div className="modal-box">
             <div className="modal-header">
               <h2>Handover Batch</h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setHandoverBatch(null)}><X size={18} /></button>

@@ -730,13 +730,13 @@ const Dashboard = () => {
       )}
 
       {showAdminSettings && (
-        <div className="modal-overlay">
-          <div className="modal-box animate-fade-in" style={{ maxWidth: 420 }}>
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !savingSettings && setShowAdminSettings(false)}>
+          <div className="modal-box">
             <div className="modal-header">
               <h2>Admin Settings</h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setShowAdminSettings(false)}><X size={18} /></button>
             </div>
-            <div style={{ padding: '20px 0 0' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', paddingTop: 6 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div className="input-group" style={{ marginBottom: 0 }}>
                   <label>Receiver Email for Converted Leads *</label>

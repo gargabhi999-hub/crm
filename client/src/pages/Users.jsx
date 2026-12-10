@@ -544,13 +544,13 @@ const Users = () => {
       {/* Modal */}
       {isModalOpen && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="modal-box animate-fade-in" style={{ maxWidth: 520 }}>
+          <div className="modal-box">
             <div className="modal-header">
               <h2>{editingUser ? 'Edit User' : 'Create New User'}</h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setIsModalOpen(false)}><X size={18} /></button>
             </div>
-            <form onSubmit={handleSubmit}>
-              <div className="grid-2" style={{ gap: 12 }}>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
                 <div className="input-group" style={{ marginBottom: 0 }}>
                   <label>Full Name *</label>
                   <input type="text" className="input-field" value={formData.name} onChange={e => setFormData(p => ({ ...p, name: e.target.value }))} required />
@@ -666,13 +666,13 @@ const Users = () => {
 
       {/* Disposition Modal (Sub-modal for TL Inactivation) */}
       {showActionModal && (
-        <div className="modal-overlay" style={{ zIndex: 6000 }}>
-          <div className="modal-box animate-fade-in" style={{ maxWidth: 450, border: '1px solid var(--danger-light)' }}>
+        <div className="modal-overlay" style={{ zIndex: 1000010 }} onClick={e => e.target === e.currentTarget && !isSaving && setShowActionModal(false)}>
+          <div className="modal-box" style={{ borderLeft: '2px solid rgba(220, 38, 38, 0.35)' }}>
             <div className="modal-header">
               <h2 style={{ color: 'var(--danger)' }}>Handle Assigned Agents</h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setShowActionModal(false)} disabled={isSaving}><X size={18} /></button>
             </div>
-            <div style={{ padding: '0 20px 20px' }}>
+            <div style={{ flex: 1, overflowY: 'auto' }}>
               <div className="alert alert-warning" style={{ marginBottom: 20 }}>
                 You are inactivating <strong>{editingUser?.name}</strong>. There are <strong>{affectedAgentsCount}</strong> agents assigned to them.
               </div>
@@ -733,13 +733,13 @@ const Users = () => {
 
       {/* Reactivation Modal (Sub-modal for TL Activation) */}
       {showReactivateModal && (
-        <div className="modal-overlay" style={{ zIndex: 6000 }}>
-          <div className="modal-box animate-fade-in" style={{ maxWidth: 450, border: '1px solid var(--success-light)' }}>
+        <div className="modal-overlay" style={{ zIndex: 1000010 }} onClick={e => e.target === e.currentTarget && !isSaving && setShowReactivateModal(false)}>
+          <div className="modal-box" style={{ borderLeft: '2px solid rgba(5, 150, 105, 0.35)' }}>
             <div className="modal-header">
               <h2 style={{ color: 'var(--success)' }}>Reactivate Agents?</h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setShowReactivateModal(false)} disabled={isSaving}><X size={18} /></button>
             </div>
-            <div style={{ padding: '0 20px 20px' }}>
+            <div style={{ flex: 1, overflowY: 'auto' }}>
               <div className="alert alert-success" style={{ marginBottom: 20 }}>
                 You are reactivating <strong>{editingUser?.name}</strong>. There are <strong>{affectedAgentsCount}</strong> inactive agents assigned to them.
               </div>

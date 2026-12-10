@@ -49,7 +49,7 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
 
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && handleClose()}>
-      <div className="modal-box animate-fade-in" style={{ maxWidth: 440 }}>
+      <div className="modal-box">
         <div className="modal-header">
           <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <KeyRound size={18} color="var(--primary)" /> Change Password

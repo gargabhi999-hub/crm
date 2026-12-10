@@ -123,8 +123,8 @@ const DueTaskModal = () => {
   if (!isOpen || !contact) return null;
 
   return (
-    <div className="due-task-overlay">
-      <div className="due-task-modal animate-fade-up">
+    <div className="due-task-overlay" onClick={(e) => e.target === e.currentTarget && setIsOpen(false)}>
+      <div className="due-task-modal" onClick={(e) => e.stopPropagation()}>
         <div className="due-task-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div className="pulse-icon">
@@ -222,31 +222,43 @@ const DueTaskModal = () => {
         .due-task-overlay {
           position: fixed;
           inset: 0;
-          background: rgba(0,0,0,0.85);
+          width: 100vw;
+          height: 100vh;
+          height: 100dvh;
+          background: rgba(15, 23, 42, 0.62);
           backdrop-filter: blur(8px);
           display: flex;
-          align-items: flex-start;
-          justify-content: center;
-          z-index: 9999;
-          padding: 40px 16px;
-          overflow-y: auto;
+          align-items: stretch;
+          justify-content: flex-end;
+          z-index: 1000000;
+          padding: 0;
+          overflow: hidden;
+          box-sizing: border-box;
         }
         .due-task-modal {
           background: var(--bg-surface);
-          width: 100%;
-          max-width: 600px;
-          border-radius: 24px;
-          box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
-          border: 1px solid rgba(255,255,255,0.1);
-          margin: 0 auto;
+          width: clamp(420px, 38vw, 600px);
+          max-width: 100vw;
+          height: 100vh;
+          height: 100dvh;
+          max-height: 100dvh;
+          border-radius: 20px 0 0 20px;
+          box-shadow: -18px 0 50px -12px rgba(7, 13, 31, 0.35);
+          border-left: 1px solid var(--border);
+          margin: 0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          animation: drawerSlideInRight 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .due-task-header {
-          padding: 20px 24px;
+          padding: 18px 22px;
           background: #ef4444;
           color: #fff;
           display: flex;
           justify-content: space-between;
           align-items: center;
+          flex-shrink: 0;
         }
         .pulse-icon {
           animation: pulse 1.5s infinite;
@@ -259,12 +271,19 @@ const DueTaskModal = () => {
           70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(255,255,255,0); }
           100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0); }
         }
-        .due-task-body { padding: 24px; }
+        .due-task-body {
+          padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px));
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
+        }
         .contact-summary-card {
-          padding: 20px;
+          padding: 18px;
           background: var(--bg-surface-2);
           border-radius: 16px;
-          margin-bottom: 24px;
+          margin-bottom: 20px;
           border: 1px solid var(--border);
         }
         .call-now-btn {
@@ -297,7 +316,16 @@ const DueTaskModal = () => {
         .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
         .close-btn { background: none; border: none; color: #fff; cursor: pointer; opacity: 0.7; transition: opacity 0.2s; }
         .close-btn:hover { opacity: 1; }
-        .submit-btn { width: 100%; height: 54px; margin-top: 10px; font-weight: 800; font-size: 1rem; }
+        .submit-btn { width: 100%; height: 50px; margin-top: 10px; font-weight: 800; font-size: 0.98rem; }
+        @media (max-width: 1024px) {
+          .due-task-modal { width: min(76vw, 580px); }
+        }
+        @media (max-width: 640px) {
+          .due-task-modal { width: 100vw; border-left: none; border-radius: 0; }
+          .due-task-header { padding: 15px 16px; }
+          .due-task-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
+          .form-row { grid-template-columns: 1fr; }
+        }
       `}</style>
     </div>
   );

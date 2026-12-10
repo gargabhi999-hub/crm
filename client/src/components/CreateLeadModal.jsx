@@ -272,45 +272,47 @@ const CreateLeadModal = ({ onClose, onSave, submitting }) => {
       <style>{`
         .create-lead-overlay {
           position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
+          inset: 0;
           width: 100vw;
           height: 100vh;
-          background: rgba(15, 23, 42, 0.75);
-          backdrop-filter: blur(10px);
+          height: 100dvh;
+          background: rgba(15, 23, 42, 0.56);
+          backdrop-filter: blur(8px);
           display: flex;
-          align-items: center;
-          justify-content: center;
+          align-items: stretch;
+          justify-content: flex-end;
           z-index: 1000000;
-          padding: 20px 16px;
-          overflow-y: auto;
+          padding: 0;
+          overflow: hidden;
           box-sizing: border-box;
-          animation: createLeadFadeIn 0.25s ease-out;
+          animation: createLeadFadeIn 0.2s ease-out;
         }
         
         .create-lead-content {
           background: var(--bg-surface);
-          width: 100%;
-          max-width: 520px;
-          border-radius: 24px;
-          box-shadow: 0 40px 100px -12px rgba(0, 0, 0, 0.6);
-          border: 1px solid var(--border);
-          margin: auto;
-          max-height: calc(100vh - 40px);
-          overflow-y: auto;
-          animation: createLeadSlideDown 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+          width: clamp(380px, 36vw, 540px);
+          max-width: 100vw;
+          height: 100vh;
+          height: 100dvh;
+          max-height: 100dvh;
+          border-radius: 20px 0 0 20px;
+          box-shadow: -18px 0 48px -12px rgba(7, 13, 31, 0.28);
+          border-left: 1px solid var(--border);
+          margin: 0;
+          display: flex;
+          flex-direction: column;
           overflow: hidden;
+          animation: drawerSlideInRight 0.26s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         .create-lead-header {
-          padding: 20px 24px;
+          padding: 18px 22px;
           border-bottom: 1px solid var(--border);
           display: flex;
           justify-content: space-between;
           align-items: center;
           background: var(--bg-surface-2);
+          flex-shrink: 0;
         }
 
         .create-lead-close {
@@ -327,31 +329,44 @@ const CreateLeadModal = ({ onClose, onSave, submitting }) => {
         }
         
         .create-lead-close:hover {
-          background: rgba(255, 255, 255, 0.05);
+          background: rgba(37, 99, 235, 0.08);
           color: var(--text-primary);
         }
 
         .create-lead-body {
-          padding: 24px;
+          padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px));
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
         }
 
         .create-lead-footer {
-          margin-top: 24px;
+          margin-top: 20px;
           display: flex;
           gap: 12px;
           justify-content: flex-end;
           border-top: 1px solid var(--border);
-          padding-top: 20px;
+          padding-top: 16px;
+        }
+
+        @media (max-width: 1024px) {
+          .create-lead-content { width: min(74vw, 540px); }
+        }
+        @media (max-width: 640px) {
+          .create-lead-content {
+            width: 100vw;
+            border-left: none;
+            border-radius: 0;
+          }
+          .create-lead-header { padding: 15px 16px; }
+          .create-lead-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
         }
 
         @keyframes createLeadFadeIn {
           from { opacity: 0; }
           to { opacity: 1; }
-        }
-
-        @keyframes createLeadSlideDown {
-          from { transform: translateY(-40px); opacity: 0; }
-          to { transform: translateY(0); opacity: 1; }
         }
       `}</style>
     </div>,

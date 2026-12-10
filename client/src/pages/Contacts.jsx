@@ -614,9 +614,9 @@ const Contacts = ({ filterType }) => {
       )}
 
       {selectedContact && (
-        <div className="modal-overlay">
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setSelectedContact(null)}>
           <div className="modal-box">
-            <div className="modal-header"><h2>Update Disposition</h2><button onClick={() => setSelectedContact(null)}><X size={18} /></button></div>
+            <div className="modal-header"><h2>Update Disposition</h2><button className="btn btn-ghost btn-icon" onClick={() => setSelectedContact(null)}><X size={18} /></button></div>
             <form onSubmit={handleDispose}>
               <div className="input-group">
                 <label htmlFor="modalDisp">Disposition</label>
@@ -650,8 +650,8 @@ const Contacts = ({ filterType }) => {
                 <label htmlFor="modalRemarks">Remarks *</label>
                 <textarea id="modalRemarks" name="remarks" className="input-field" rows="3" value={dispForm.remarks} onChange={e => setDispForm({ ...dispForm, remarks: e.target.value })} placeholder="Notes..." required />
               </div>
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                <button type="button" onClick={() => setSelectedContact(null)}>Cancel</button>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
+                <button type="button" className="btn btn-outline" onClick={() => setSelectedContact(null)}>Cancel</button>
                 <button type="submit" className="btn btn-primary">Save</button>
               </div>
             </form>
