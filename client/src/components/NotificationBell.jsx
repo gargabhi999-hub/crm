@@ -212,9 +212,19 @@ const NotificationBell = () => {
       <button
         className="btn btn-ghost btn-icon bell-btn-responsive"
         onClick={() => setIsOpen(!isOpen)}
-        style={{ position: 'relative', background: 'rgba(255, 255, 255, 0.10)', border: '1px solid rgba(103, 232, 249, 0.22)' }}
+        aria-label="Notifications"
+        style={{
+          position: 'relative',
+          width: 38,
+          height: 38,
+          borderRadius: 11,
+          background: 'rgba(255, 255, 255, 0.92)',
+          border: '1px solid rgba(37, 99, 235, 0.18)',
+          boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+          backdropFilter: 'blur(12px)',
+        }}
       >
-        <Bell className="bell-icon-responsive" style={{ color: unreadCount > 0 ? '#22d3ee' : '#e2e8f0' }} />
+        <Bell className="bell-icon-responsive" style={{ color: unreadCount > 0 ? '#2563eb' : '#1e293b' }} />
         {unreadCount > 0 && (
           <span className="bell-badge-responsive">
             {unreadCount}
@@ -353,7 +363,7 @@ const NotificationBell = () => {
         @media (min-width: 641px) {
           .notification-dropdown {
             position: absolute !important;
-            top: 100% !important;
+            top: calc(100% + 8px) !important;
             right: 0 !important;
             width: 340px !important;
             max-width: 340px !important;

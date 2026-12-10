@@ -1,36 +1,19 @@
 import React, { useState } from 'react';
-import { Outlet, useLocation, NavLink } from 'react-router-dom';
+import { Outlet, NavLink } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import NotificationBell from './NotificationBell';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  Menu, Sparkles, Bell,
+  Menu,
   LayoutDashboard, PhoneCall, Star, Calendar, MoreHorizontal
 } from 'lucide-react';
-
-/* Page title map */
-const PAGE_TITLES = {
-  '/dashboard':    'Dashboard',
-  '/users':        'User Management',
-  '/upload':       'Data Import',
-  '/contacts':     'All Contacts',
-  '/workflow':     'Agent Workflow',
-  '/leads':        'My Leads',
-  '/appointments': 'My Appointments',
-  '/callbacks':    'My Callbacks',
-  '/hungup':       'Hung Up Calls',
-  '/reports':      'Reports & Export',
-  '/agent-logs':   'Agent Logs',
-};
 
 const Layout = () => {
   const [sidebarOpen, setSidebarOpen]     = useState(false);
   const [isCollapsed, setIsCollapsed]     = useState(true);
   const { user } = useAuth();
-  const location = useLocation();
 
   const role = user?.role || 'agent';
-  const pageTitle = PAGE_TITLES[location.pathname] || 'Nexus';
 
   /* Mobile bottom-nav items per role */
   const mobileNav = role === 'agent'
@@ -65,52 +48,22 @@ const Layout = () => {
             : '260px',
         }}
       >
-        {/* ── Top Bar ── */}
-        <header className="topbar">
-          {/* Mobile: hamburger */}
-          <div className="topbar-left">
+        {/* ── Page content ── */}
+        <main className="layout-content">
+          {/* Floating top-right Notification Bell (and mobile menu toggle) without any top bar */}
+          <div className="floating-top-actions">
             <button
               className="btn btn-ghost btn-icon topbar-hamburger"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open menu"
-              style={{ position: 'relative' }}
             >
               <Menu className="hamburger-icon-responsive" />
             </button>
-            {/* Page title (visible on all screens now) */}
-            <h1 className="topbar-page-title" style={{ fontSize: 'clamp(0.95rem, 4vw, 1.15rem)' }}>{pageTitle}</h1>
-          </div>
-
-          <div className="topbar-right">
-            {/* Notification Bell */}
-            <NotificationBell />
-
-            {/* Live indicator */}
-            <div className="topbar-live-pill">
-              <span className="live-dot" />
-              <span className="hide-mobile">Live</span>
-            </div>
-
-            {/* Role chip */}
-            <div
-              className="topbar-role-chip"
-              style={{
-                background: (role === 'admin' || role === 'superadmin')
-                  ? 'rgba(251, 191, 36, 0.18)'
-                  : role === 'tl'
-                  ? 'rgba(56, 189, 248, 0.20)'
-                  : 'rgba(16, 185, 129, 0.20)',
-                color: (role === 'admin' || role === 'superadmin') ? '#fde68a' : role === 'tl' ? '#bae6fd' : '#6ee7b7',
-                border: '1px solid rgba(255, 255, 255, 0.16)',
-              }}
-            >
-              {role === 'superadmin' ? 'Super Admin' : role === 'admin' ? 'Admin' : role === 'tl' ? 'Team Lead' : 'Agent'}
+            <div className="floating-bell-wrap">
+              <NotificationBell />
             </div>
           </div>
-        </header>
 
-        {/* ── Page content ── */}
-        <main className="layout-content">
           <div className="layout-content-inner animate-fade-up">
             <Outlet />
           </div>
@@ -161,95 +114,43 @@ const Layout = () => {
           }
         }
 
-        /* ── Top Bar (Nexus Lockscreen Blue Theme) ── */
-        .topbar {
-          height: var(--header-height);
-          background: linear-gradient(90deg, #070d1f 0%, #0b224f 45%, #0c4d78 82%, #1e3a8a 100%);
-          border-bottom: 1px solid rgba(56, 189, 248, 0.22);
-          box-shadow: 0 4px 20px rgba(7, 13, 31, 0.16);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 0 24px;
-          flex-shrink: 0;
-          z-index: 1000;
+        /* ── Floating Top Actions (no topbar background or strip) ── */
+        .floating-top-actions {
           position: sticky;
           top: 0;
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          padding: 14px var(--page-px) 0;
+          background: transparent;
+          pointer-events: none;
         }
-        .topbar-left  { display: flex; align-items: center; gap: clamp(8px, 3vw, 14px); }
-        .topbar-right { display: flex; align-items: center; gap: clamp(8px, 2.5vw, 12px); }
+        .floating-bell-wrap {
+          pointer-events: auto;
+        }
 
-        .topbar-hamburger { display: none; color: #e0f2fe !important; }
-        .topbar-hamburger:hover { background: rgba(255, 255, 255, 0.12) !important; color: #ffffff !important; }
-        .hamburger-icon-responsive { width: 22px; height: 22px; color: #e0f2fe; }
+        .topbar-hamburger {
+          display: none;
+          pointer-events: auto;
+          background: rgba(255, 255, 255, 0.92) !important;
+          border: 1px solid rgba(37, 99, 235, 0.18) !important;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+          color: #0f172a !important;
+        }
+        .topbar-hamburger:hover {
+          background: #ffffff !important;
+          color: var(--primary) !important;
+        }
+        .hamburger-icon-responsive { width: 22px; height: 22px; color: #0f172a; }
         @media (max-width: 1024px) {
+          .floating-top-actions { justify-content: space-between; }
           .topbar-hamburger { display: flex; }
         }
         @media (max-width: 640px) {
+          .floating-top-actions { padding: 12px 16px 0; }
           .topbar-hamburger { width: 44px!important; height: 44px!important; }
-          .hamburger-icon-responsive { width: 30px!important; height: 30px!important; }
-        }
-
-        .topbar-brand-mobile {
-          display: none;
-          align-items: center;
-          gap: 8px;
-          font-weight: 800;
-          font-size: 0.95rem;
-        }
-        @media (max-width: 1024px) {
-          .topbar-brand-mobile { display: flex; }
-        }
-
-        .topbar-logo {
-          width: 28px; height: 28px;
-          border-radius: 7px;
-          background: linear-gradient(135deg, var(--primary), var(--violet));
-          display: flex; align-items: center; justify-content: center;
-          color: #fff;
-        }
-
-        .topbar-page-title {
-          font-size: 1rem;
-          font-weight: 800;
-          color: #ffffff;
-          margin: 0;
-          letter-spacing: -0.01em;
-        }
-
-        /* Live pill */
-        .topbar-live-pill {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          padding: 4px 10px;
-          border-radius: var(--r-full);
-          background: rgba(16, 185, 129, 0.18);
-          color: #6ee7b7;
-          font-size: 0.72rem;
-          font-weight: 700;
-          border: 1px solid rgba(52, 211, 153, 0.32);
-        }
-        .live-dot {
-          width: 7px; height: 7px;
-          border-radius: 50%;
-          background: #34d399;
-          animation: pulseRing 2s infinite;
-        }
-
-        /* Role chip */
-        .topbar-role-chip {
-          padding: 5px 12px;
-          border-radius: var(--r-full);
-          font-size: 0.7rem;
-          font-weight: 800;
-          text-transform: capitalize;
-        }
-
-        @media (max-width: 640px) {
-          .topbar { padding: 0 16px; }
-          .topbar-live-pill { padding: 5px 12px; font-size: 0.7rem; }
-          .topbar-role-chip { display: none; }
+          .hamburger-icon-responsive { width: 26px!important; height: 26px!important; }
         }
 
         /* ── Content area ── */
@@ -265,7 +166,7 @@ const Layout = () => {
         .layout-content-inner {
           max-width: 1600px;
           margin: 0 auto;
-          padding: var(--page-py) var(--page-px);
+          padding: 8px var(--page-px) var(--page-py);
           animation: revealUp var(--t-slow) var(--ease) forwards;
         }
 
