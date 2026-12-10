@@ -11,7 +11,11 @@ const Sidebar = ({ isOpen, onClose }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [changePassOpen, setChangePassOpen] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const role = user?.role || 'agent';
+
+  const expanded = isOpen || isHovered;
+  const sidebarWidth = expanded ? '252px' : '74px';
 
   const handleLogout = async () => {
     await logout();
@@ -47,96 +51,229 @@ const Sidebar = ({ isOpen, onClose }) => {
           className="mobile-backdrop"
           onClick={onClose}
           style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1099
           }}
         />
       )}
 
       <aside
         className={`simple-sidebar ${isOpen ? 'open' : ''}`}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
         style={{
-          width: '260px', height: '100vh', background: '#ffffff',
-          borderRight: '1px solid #e5e7eb', position: 'fixed',
-          left: 0, top: 0, zIndex: 1001, display: 'flex', flexDirection: 'column',
-          transition: 'transform 0.3s ease'
+          width: sidebarWidth,
+          height: '100vh',
+          background: '#ffffff',
+          borderRight: '1px solid #e5e7eb',
+          boxShadow: isHovered && !isOpen ? '10px 0 30px rgba(15, 23, 42, 0.10)' : 'none',
+          position: 'fixed',
+          left: 0,
+          top: 0,
+          zIndex: 1100,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s ease, transform 0.3s ease',
         }}
       >
         {/* Header */}
-        <div style={{ padding: '20px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#111827', margin: 0, letterSpacing: '-0.02em' }}>NEXUS</h2>
+        <div
+          style={{
+            padding: expanded ? '18px 20px' : '18px 0',
+            borderBottom: '1px solid #f3f4f6',
+            display: 'flex',
+            justifyContent: expanded ? 'space-between' : 'center',
+            alignItems: 'center',
+            minHeight: 68,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 900,
+                fontSize: '1rem',
+                flexShrink: 0,
+                letterSpacing: '-0.03em',
+              }}
+            >
+              N
+            </div>
+            {expanded && (
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 900, color: '#111827', margin: 0, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
+                NEXUS
+              </h2>
+            )}
           </div>
-          <button className="mobile-close-btn" onClick={onClose} style={{ display: 'none', background: 'none', border: 'none', cursor: 'pointer' }}>
-            <X size={20} />
-          </button>
+          {isOpen && (
+            <button className="mobile-close-btn" onClick={onClose} style={{ display: 'none', background: 'none', border: 'none', cursor: 'pointer' }}>
+              <X size={20} />
+            </button>
+          )}
         </div>
 
         {/* User Info */}
-        <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', gap: 12, background: '#f9fafb' }}>
-          <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#6366f1', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
+        <div
+          style={{
+            padding: expanded ? '14px 18px' : '14px 0',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: expanded ? 'flex-start' : 'center',
+            gap: 12,
+            background: '#f9fafb',
+            borderBottom: '1px solid #f3f4f6',
+          }}
+        >
+          <div
+            title={!expanded ? `${user?.name || 'User'} (${role === 'superadmin' ? 'Super Admin' : role})` : undefined}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: '50%',
+              background: '#6366f1',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              flexShrink: 0,
+            }}
+          >
             {getInitials(user?.name)}
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
-            <div style={{ fontSize: '0.75rem', color: '#6b7280', textTransform: 'capitalize' }}>{role === 'superadmin' ? 'Super Admin' : role}</div>
-          </div>
+          {expanded && (
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user?.name}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: '#6b7280', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
+                {role === 'superadmin' ? 'Super Admin' : role}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Navigation */}
-        <nav style={{ flex: 1, padding: '16px 12px', overflowY: 'auto' }}>
+        <nav
+          className="simple-nav-scroll"
+          style={{
+            flex: 1,
+            padding: expanded ? '12px 10px' : '12px 10px',
+            overflowY: 'auto',
+            overflowX: 'hidden',
+          }}
+        >
           {filteredItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 key={item.path}
                 to={item.path}
+                title={!expanded ? item.label : undefined}
                 onClick={() => { if (window.innerWidth <= 1024) onClose(); }}
                 className={({ isActive }) => `simple-nav-link ${isActive ? 'active' : ''}`}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
-                  borderRadius: '8px', textDecoration: 'none', color: '#4b5563',
-                  fontSize: '0.9375rem', fontWeight: 500, marginBottom: '4px',
-                  transition: 'background 0.2s'
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: expanded ? 'flex-start' : 'center',
+                  gap: expanded ? 12 : 0,
+                  padding: expanded ? '11px 14px' : '11px 0',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                  color: '#4b5563',
+                  fontSize: '0.9rem',
+                  fontWeight: 600,
+                  marginBottom: '4px',
+                  whiteSpace: 'nowrap',
+                  transition: 'background 0.18s ease, color 0.18s ease, padding 0.18s ease',
                 }}
               >
-                <Icon size={20} />
-                <span>{item.label}</span>
+                <Icon size={20} style={{ flexShrink: 0 }} />
+                {expanded && <span style={{ whiteSpace: 'nowrap' }}>{item.label}</span>}
               </NavLink>
             );
           })}
         </nav>
 
         {/* Change Password & Logout Buttons */}
-        <div style={{ padding: '16px 20px', borderTop: '1px solid #f3f4f6', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div
+          style={{
+            padding: expanded ? '14px 16px' : '14px 10px',
+            borderTop: '1px solid #f3f4f6',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: expanded ? 'stretch' : 'center',
+            gap: 8,
+          }}
+        >
           <button
             onClick={() => setChangePassOpen(true)}
+            title={!expanded ? 'Change Password' : undefined}
             style={{
-              width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: 10, padding: '10px 12px', borderRadius: '8px', background: '#f3f4f6',
-              color: '#1f2937', border: '1px solid #e5e7eb', fontWeight: 600, cursor: 'pointer',
-              fontSize: '0.875rem'
+              width: expanded ? '100%' : 44,
+              height: 40,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: expanded ? 10 : 0,
+              padding: expanded ? '0 12px' : 0,
+              borderRadius: '10px',
+              background: '#f3f4f6',
+              color: '#1f2937',
+              border: '1px solid #e5e7eb',
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontSize: '0.85rem',
+              whiteSpace: 'nowrap',
             }}
           >
-            <KeyRound size={16} />
-            <span>Change Password</span>
+            <KeyRound size={16} style={{ flexShrink: 0 }} />
+            {expanded && <span>Change Password</span>}
           </button>
           <button
             onClick={handleLogout}
+            title={!expanded ? 'Logout' : undefined}
             style={{
-              width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: 10, padding: '12px', borderRadius: '8px', background: '#ef4444',
-              color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer',
-              boxShadow: '0 4px 6px -1px rgba(239, 68, 68, 0.1)'
+              width: expanded ? '100%' : 44,
+              height: 42,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: expanded ? 10 : 0,
+              padding: expanded ? '0 12px' : 0,
+              borderRadius: '10px',
+              background: '#ef4444',
+              color: '#fff',
+              border: 'none',
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 4px 6px -1px rgba(239, 68, 68, 0.15)',
+              whiteSpace: 'nowrap',
             }}
           >
-            <LogOut size={18} />
-            <span>Logout</span>
+            <LogOut size={17} style={{ flexShrink: 0 }} />
+            {expanded && <span>Logout</span>}
           </button>
         </div>
       </aside>
       <ChangePasswordModal isOpen={changePassOpen} onClose={() => setChangePassOpen(false)} />
 
       <style>{`
+        .simple-nav-scroll::-webkit-scrollbar {
+          width: 4px;
+        }
+        .simple-nav-scroll::-webkit-scrollbar-thumb {
+          background: rgba(148, 163, 184, 0.35);
+          border-radius: 4px;
+        }
         .simple-nav-link:hover {
           background: #f3f4f6;
           color: #111827;
@@ -147,6 +284,7 @@ const Sidebar = ({ isOpen, onClose }) => {
         }
         @media (max-width: 1024px) {
           .simple-sidebar {
+            width: 260px !important;
             transform: translateX(-100%);
           }
           .simple-sidebar.open {

@@ -17,12 +17,15 @@ const PAGE_TITLES = {
   '/workflow':     'Agent Workflow',
   '/leads':        'My Leads',
   '/appointments': 'My Appointments',
+  '/callbacks':    'My Callbacks',
+  '/hungup':       'Hung Up Calls',
   '/reports':      'Reports & Export',
+  '/agent-logs':   'Agent Logs',
 };
 
 const Layout = () => {
   const [sidebarOpen, setSidebarOpen]     = useState(false);
-  const [isCollapsed, setIsCollapsed]     = useState(false);
+  const [isCollapsed, setIsCollapsed]     = useState(true);
   const { user } = useAuth();
   const location = useLocation();
 
@@ -58,8 +61,8 @@ const Layout = () => {
         className="layout-main"
         style={{
           '--sidebar-offset': isCollapsed
-            ? 'var(--sidebar-collapsed-width)'
-            : 'var(--sidebar-width)',
+            ? '74px'
+            : '260px',
         }}
       >
         {/* ── Top Bar ── */}
