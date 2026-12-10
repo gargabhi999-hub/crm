@@ -6,12 +6,13 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../services/api';
 import { COLORS } from '../theme';
-import { GlassCard, StatCard, Badge, EmptyState, formatDateTime } from '../components/UI';
+import { GlassCard, StatCard, Badge, EmptyState, SkeletonCardList, formatDateTime } from '../components/UI';
 import { Activity, Coffee, AlertTriangle, Clock, Search } from 'lucide-react-native';
 
 const LIMITS = { lunch: 30 * 60, bio: 10 * 60, tea: 15 * 60 };
@@ -107,7 +108,12 @@ const AgentLogsScreen = () => {
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchLogs} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => fetchLogs(false)} />}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 14, paddingBottom: 32 }}
         ListHeaderComponent={
           <View style={{ gap: 10, marginBottom: 10 }}>
@@ -146,7 +152,13 @@ const AgentLogsScreen = () => {
             </View>
           </View>
         }
-        ListEmptyComponent={!loading && <EmptyState icon={Clock} title="No Work Logs Found" />}
+        ListEmptyComponent={
+          loading ? (
+            <SkeletonCardList count={5} compact />
+          ) : (
+            <EmptyState icon={Clock} title="No Work Logs Found" />
+          )
+        }
         renderItem={({ item }) => {
           const isOnline = !item.logoutAt;
           const gross = Math.max(

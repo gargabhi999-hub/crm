@@ -15,7 +15,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../services/api';
 import { COLORS } from '../theme';
-import { GlassCard, GradientButton, Badge, formatDateOnly } from '../components/UI';
+import { GlassCard, GradientButton, Badge, SkeletonCardList, formatDateOnly } from '../components/UI';
+import { KeyboardSafeScrollView } from '../components/KeyboardSafe';
 import { UploadCloud, FileSpreadsheet, Trash2 } from 'lucide-react-native';
 
 const UploadScreen = () => {
@@ -122,7 +123,7 @@ const UploadScreen = () => {
   };
 
   return (
-    <ScrollView
+    <KeyboardSafeScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchData} />}
@@ -182,24 +183,28 @@ const UploadScreen = () => {
       </GlassCard>
 
       <Text style={styles.subHeading}>Uploaded Batches ({batches.length})</Text>
-      {batches.map((b) => {
-        const bid = b._id || b.id;
-        return (
-          <GlassCard key={bid} style={styles.batchCard}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.batchName}>{b.name || bid}</Text>
-              <Text style={styles.batchMeta}>{b.contactCount || 0} contacts • {formatDateOnly(b.createdAt)}</Text>
-            </View>
-            <Badge label={b.status || 'uploaded'} color={COLORS.success} bg={COLORS.successLight} />
-            {isAdmin && (
-              <TouchableOpacity onPress={() => handleDeleteBatch(bid)} style={styles.delBtn}>
-                <Trash2 size={16} color={COLORS.danger} />
-              </TouchableOpacity>
-            )}
-          </GlassCard>
-        );
-      })}
-    </ScrollView>
+      {loading && batches.length === 0 ? (
+        <SkeletonCardList count={3} compact />
+      ) : (
+        batches.map((b) => {
+          const bid = b._id || b.id;
+          return (
+            <GlassCard key={bid} style={styles.batchCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.batchName}>{b.name || bid}</Text>
+                <Text style={styles.batchMeta}>{b.contactCount || 0} contacts • {formatDateOnly(b.createdAt)}</Text>
+              </View>
+              <Badge label={b.status || 'uploaded'} color={COLORS.success} bg={COLORS.successLight} />
+              {isAdmin && (
+                <TouchableOpacity onPress={() => handleDeleteBatch(bid)} style={styles.delBtn}>
+                  <Trash2 size={16} color={COLORS.danger} />
+                </TouchableOpacity>
+              )}
+            </GlassCard>
+          );
+        })
+      )}
+    </KeyboardSafeScrollView>
   );
 };
 

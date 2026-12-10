@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, View, Text, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
 import { COLORS } from '../theme';
-import { Bell, BellRing, X, Calendar, Clock, Star, Database, Trash2, ShieldCheck } from 'lucide-react-native';
+import { Bell, BellRing, X, Calendar, Clock, Star, Database, Trash2, ShieldCheck, LogIn, AlertTriangle } from 'lucide-react-native';
 import { formatDateTime } from './UI';
 import { openAppNotificationSettings } from '../services/notifications';
 
@@ -18,6 +18,8 @@ const NotificationsModal = ({
   const getIcon = (type) => {
     if (type === 'appointment') return { Icon: Calendar, color: COLORS.violet };
     if (type === 'callback') return { Icon: Clock, color: COLORS.cyan };
+    if (type === 'breached') return { Icon: AlertTriangle, color: COLORS.danger };
+    if (type === 'login' || type === 'session') return { Icon: LogIn, color: COLORS.success };
     if (type === 'lead') return { Icon: Star, color: COLORS.success };
     if (type === 'workflow') return { Icon: Database, color: COLORS.primary };
     return { Icon: Bell, color: COLORS.primary };

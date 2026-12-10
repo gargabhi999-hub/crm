@@ -28,6 +28,7 @@ const {
   getUserAgent,
 } = require('../shared/validation');
 const { createRateLimiter } = require('../shared/rateLimiter');
+const { broadcast } = require('../shared/notificationClient');
 const { sendPasswordResetEmail, sendPasswordChangedEmail } = require('../shared/mailService');
 const { requireTurnstile, getTurnstileConfig } = require('../shared/cloudflareService');
 
@@ -410,6 +411,17 @@ function createAuthRouter() {
         { skipCookies: isMobileClient }
       );
       await recordAuthEvent(updatedUser.id, 'LOGIN_SUCCESS', req);
+
+      broadcast('staff_login', {
+        userId: updatedUser.id,
+        name: updatedUser.name,
+        username: updatedUser.username,
+        role: updatedUser.role,
+        tlId: updatedUser.tlId,
+        adminId: updatedUser.adminId,
+        platform: isMobileClient ? 'mobile' : 'web',
+        loginAt: new Date().toISOString(),
+      }).catch(() => {});
 
       return res.json({
         accessToken,

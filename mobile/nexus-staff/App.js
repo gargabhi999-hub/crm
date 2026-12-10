@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AppState, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,9 @@ import {
   requestPhoneNotificationPermission,
   getPhoneNotificationPermission,
   sendLocalPhoneNotification,
+  syncScheduledReminders,
+  cancelAllScheduledReminders,
+  formatReminderClock,
   addNotificationResponseListener,
 } from '../shared/services/notifications';
 import { COLORS } from '../shared/theme';
@@ -92,29 +95,87 @@ const StaffShell = () => {
   const [notifPerm, setNotifPerm] = useState({ granted: true, canAskAgain: true });
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
   const initialNotifSentRef = useRef(false);
+  const loginBannerSentRef = useRef(false);
   const isTl = user?.role === 'tl';
 
-  const navigateTo = (routeName, subTab) => {
+  const navigateTo = useCallback((routeName, subTab, contactId) => {
     if (subTab) setTlSubTab(subTab);
+    if (contactId) setTargetContactId(contactId);
     if (navigationRef.isReady()) {
       navigationRef.navigate(routeName);
     }
-  };
+  }, []);
 
-  // Request phone notification permission on staff login
+  const syncStaffReminders = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [apptsRes, cbsRes] = await Promise.all([
+        api.get('/leads/appointments?page=1&limit=40', { forceRefresh: true }).catch(() => ({ data: [] })),
+        api.get('/leads/callbacks?page=1&limit=40', { forceRefresh: true }).catch(() => ({ data: [] })),
+      ]);
+      const appts = apptsRes.data?.appointments || (Array.isArray(apptsRes.data) ? apptsRes.data : []);
+      const cbs = cbsRes.data?.callbacks || (Array.isArray(cbsRes.data) ? cbsRes.data : []);
+      await syncScheduledReminders({ appointments: appts, callbacks: cbs });
+    } catch {
+      // Non-blocking reminder sync
+    }
+  }, [user]);
+
+  // Request permission, sync local 5-minute alarms, and send shift login confirmation
   useEffect(() => {
     if (!user) return;
-    requestPhoneNotificationPermission().then((res) => setNotifPerm(res));
+    let active = true;
+    requestPhoneNotificationPermission().then((res) => {
+      if (!active) return;
+      setNotifPerm(res);
+      syncStaffReminders();
+    });
+
+    if (!loginBannerSentRef.current) {
+      loginBannerSentRef.current = true;
+      const loginTime = formatReminderClock(new Date());
+      const displayName = user.name || user.username || 'Staff';
+      const title = 'Shift Session Active';
+      const message = `Signed in as ${displayName} (${user.role?.toUpperCase()}) at ${loginTime}`;
+      setNotifications((prev) => [
+        {
+          id: `login_${Date.now()}`,
+          type: 'login',
+          title,
+          message,
+          time: new Date(),
+          path: 'Profile',
+        },
+        ...prev,
+      ].slice(0, 25));
+      sendLocalPhoneNotification({
+        title,
+        body: message,
+        data: { route: 'Profile' },
+        dedupeKey: `login_${user._id || user.id}_${Math.floor(Date.now() / 60000)}`,
+      });
+    }
+
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        syncStaffReminders();
+      }
+    });
 
     const sub = addNotificationResponseListener((data) => {
-      if (data?.route) navigateTo(data.route);
+      if (data?.route) navigateTo(data.route, undefined, data.contactId);
     });
-    return () => sub?.remove?.();
-  }, [user]);
+    return () => {
+      active = false;
+      appSub.remove();
+      sub?.remove?.();
+    };
+  }, [user, navigateTo, syncStaffReminders]);
 
   const handleRequestPermission = async () => {
     const res = await requestPhoneNotificationPermission();
     setNotifPerm(res);
+    if (res.granted) syncStaffReminders();
   };
 
   useEffect(() => {
@@ -123,106 +184,205 @@ const StaffShell = () => {
     }
   }, [notifOpen]);
 
-  // Load initial notifications
+  // Load initial past-due & upcoming 5m notifications
   useEffect(() => {
     if (!user) return;
-    api.get('/contacts/notifications')
+    api.get('/contacts/notifications', { forceRefresh: true })
       .then((res) => {
         const past = (res.data || []).map((a, i) => ({
           id: `past_${Date.now()}_${i}`,
-          type: a.type,
+          type: a.breached ? 'breached' : a.type,
           title: a.title,
           message: a.message,
           time: new Date(),
           path: a.path === '/appointments' || a.path === '/callbacks' ? 'Schedule' : 'Dashboard',
+          contactId: a.contactId,
         }));
         setNotifications((prev) => [...past, ...prev].slice(0, 25));
 
         if (past.length > 0 && !initialNotifSentRef.current) {
           initialNotifSentRef.current = true;
           sendLocalPhoneNotification({
-            title: past.length === 1 ? past[0].title : `${past.length} Pending CRM Alerts`,
-            body: past.length === 1 ? past[0].message : `You have ${past.length} due callbacks or appointments.`,
+            title: past.length === 1 ? past[0].title : `${past.length} CRM Schedule Alerts`,
+            body: past.length === 1 ? past[0].message : `You have ${past.length} upcoming or due callbacks/appointments.`,
             data: { route: 'Schedule' },
+            dedupeKey: `init_alerts_${user._id || user.id}_${past.length}`,
           });
         }
       })
       .catch(() => {});
   }, [user]);
 
-  // Listen to real-time socket notifications and fire phone notifications
+  // Listen to real-time socket notifications and fire phone notifications + re-sync 5m triggers
   useEffect(() => {
     if (!socket || !user) return;
     const uid = user._id || user.id;
 
-    const onAppt = (data) => {
-      if (data.agentId !== uid) return;
-      const title = 'Appointment Reminder';
-      const message = `${data.contactName} — ${data.minutesUntil} min`;
+    const pushAndAlert = ({ idPrefix, type, title, message, path, dedupeKey, notifyPhone = true, contactId }) => {
       setNotifications((prev) => [
         {
-          id: `appt_${Date.now()}`,
-          type: 'appointment',
+          id: `${idPrefix}_${Date.now()}`,
+          type,
           title,
           message,
           time: new Date(),
-          path: 'Schedule',
+          path,
+          contactId,
         },
         ...prev,
       ].slice(0, 25));
-      sendLocalPhoneNotification({ title, body: message, data: { route: 'Schedule' } });
+      if (notifyPhone) {
+        sendLocalPhoneNotification({
+          title,
+          body: message,
+          data: { route: path, contactId },
+          dedupeKey,
+        });
+      }
+    };
+
+    const onAppt = (data) => {
+      if (data.agentId !== uid) return;
+      const mins = typeof data.minutesUntil === 'number' ? data.minutesUntil : 5;
+      const timePart = data.appointmentTime ? ` at ${formatReminderClock(data.appointmentTime)}` : '';
+      const phonePart = data.phone ? ` (${data.phone})` : '';
+      const title = mins <= 0 ? 'Appointment Due Now' : `Appointment in ${mins} Min`;
+      const message = `${data.contactName || 'Client'}${phonePart}${timePart}`;
+      pushAndAlert({
+        idPrefix: 'appt',
+        type: 'appointment',
+        title,
+        message,
+        path: 'Schedule',
+        contactId: data.contactId || data.appointmentId,
+        dedupeKey: `appt_${mins <= 0 ? 'due' : '5m'}_${data.contactId || data.appointmentId}`,
+      });
+    };
+
+    const onApptBreached = (data) => {
+      if (data.agentId !== uid) return;
+      const timePart = data.appointmentTime ? ` (was ${formatReminderClock(data.appointmentTime)})` : '';
+      const phonePart = data.phone ? ` (${data.phone})` : '';
+      pushAndAlert({
+        idPrefix: 'appt_b',
+        type: 'breached',
+        title: 'Appointment Breached',
+        message: `${data.contactName || 'Client'}${phonePart}${timePart}`,
+        path: 'Schedule',
+        contactId: data.contactId || data.appointmentId,
+        dedupeKey: `appt_breach_${data.contactId || data.appointmentId}`,
+      });
     };
 
     const onCb = (data) => {
       if (data.agentId !== uid) return;
-      const title = 'Callback Reminder';
-      const message = `${data.contactName} — scheduled follow-up`;
-      setNotifications((prev) => [
-        {
-          id: `cb_${Date.now()}`,
-          type: 'callback',
-          title,
-          message,
-          time: new Date(),
-          path: 'Schedule',
-        },
-        ...prev,
-      ].slice(0, 25));
-      sendLocalPhoneNotification({ title, body: message, data: { route: 'Schedule' } });
-    };
-
-    const onBatch = (data) => {
-      const title = 'New Calling Batch Assigned';
-      const message = data?.batchName ? `Batch "${data.batchName}" is ready` : 'New contacts added to your queue';
-      setNotifications((prev) => [
-        {
-          id: `batch_${Date.now()}`,
-          type: 'workflow',
-          title,
-          message,
-          time: new Date(),
-          path: isTl ? 'Dashboard' : 'Workflow',
-        },
-        ...prev,
-      ].slice(0, 25));
-      sendLocalPhoneNotification({
+      const mins = typeof data.minutesUntil === 'number' ? data.minutesUntil : 0;
+      const timePart = data.callbackTime ? ` at ${formatReminderClock(data.callbackTime)}` : '';
+      const phonePart = data.phone ? ` (${data.phone})` : '';
+      const title = mins <= 0 ? 'Callback Due Now' : `Callback in ${mins} Min`;
+      const message = `${data.contactName || 'Client'}${phonePart}${timePart}`;
+      pushAndAlert({
+        idPrefix: 'cb',
+        type: 'callback',
         title,
-        body: message,
-        data: { route: isTl ? 'Dashboard' : 'Workflow' },
+        message,
+        path: 'Schedule',
+        contactId: data.contactId || data.callbackId,
+        dedupeKey: `cb_${mins <= 0 ? 'due' : '5m'}_${data.contactId || data.callbackId}`,
       });
     };
 
+    const onCbBreached = (data) => {
+      if (data.agentId !== uid) return;
+      const timePart = data.callbackTime ? ` (was ${formatReminderClock(data.callbackTime)})` : '';
+      const phonePart = data.phone ? ` (${data.phone})` : '';
+      pushAndAlert({
+        idPrefix: 'cb_b',
+        type: 'breached',
+        title: 'Callback Breached',
+        message: `${data.contactName || 'Client'}${phonePart}${timePart}`,
+        path: 'Schedule',
+        contactId: data.contactId || data.callbackId,
+        dedupeKey: `cb_breach_${data.contactId || data.callbackId}`,
+      });
+    };
+
+    const onStaffLogin = (data) => {
+      if (!data || data.userId === uid) return;
+      if (!isTl || (data.tlId && data.tlId !== uid)) return;
+      const loginClock = formatReminderClock(data.loginAt || new Date());
+      pushAndAlert({
+        idPrefix: 'slogin',
+        type: 'login',
+        title: 'Team Agent Logged In',
+        message: `${data.name || data.username || 'Agent'} started shift at ${loginClock}`,
+        path: 'Dashboard',
+        dedupeKey: `staff_login_${data.userId}_${Math.floor(Date.now() / 60000)}`,
+      });
+    };
+
+    const onAgentStatus = (data) => {
+      if (!isTl || !data || data.userId === uid) return;
+      const who = data.agentName || 'Team agent';
+      const actionText =
+        data.action === 'start-break'
+          ? `started a ${data.activeBreakType || ''} break`
+          : data.action === 'end-break'
+          ? 'ended break and resumed work'
+          : data.action === 'logout'
+          ? 'signed out of shift'
+          : 'updated session status';
+      pushAndAlert({
+        idPrefix: 'astatus',
+        type: 'login',
+        title: 'Team Status Update',
+        message: `${who} ${actionText}.`,
+        path: 'Dashboard',
+        notifyPhone: data.action === 'logout',
+        dedupeKey: `astatus_${data.userId}_${data.action}_${Math.floor(Date.now() / 30000)}`,
+      });
+    };
+
+    const onBatch = (data) => {
+      pushAndAlert({
+        idPrefix: 'batch',
+        type: 'workflow',
+        title: 'New Calling Batch Assigned',
+        message: data?.batchName ? `Batch "${data.batchName}" is ready` : 'New contacts added to your queue',
+        path: isTl ? 'Dashboard' : 'Workflow',
+        dedupeKey: `batch_${data?.batchId || data?.batchName || 'new'}`,
+      });
+    };
+
+    const onScheduleMutated = () => {
+      syncStaffReminders();
+    };
+
     socket.on('appointment_reminder', onAppt);
+    socket.on('appointment_breached', onApptBreached);
     socket.on('callback_reminder', onCb);
     socket.on('callback_due', onCb);
+    socket.on('callback_breached', onCbBreached);
+    socket.on('staff_login', onStaffLogin);
+    socket.on('agent_status_changed', onAgentStatus);
     socket.on('batch_uploaded', onBatch);
+    ['contact_disposed', 'contacts_updated', 'lead_disposed', 'lead_updated', 'appointment_scheduled', 'appointment_cancelled'].forEach((ev) =>
+      socket.on(ev, onScheduleMutated)
+    );
     return () => {
       socket.off('appointment_reminder', onAppt);
+      socket.off('appointment_breached', onApptBreached);
       socket.off('callback_reminder', onCb);
       socket.off('callback_due', onCb);
+      socket.off('callback_breached', onCbBreached);
+      socket.off('staff_login', onStaffLogin);
+      socket.off('agent_status_changed', onAgentStatus);
       socket.off('batch_uploaded', onBatch);
+      ['contact_disposed', 'contacts_updated', 'lead_disposed', 'lead_updated', 'appointment_scheduled', 'appointment_cancelled'].forEach((ev) =>
+        socket.off(ev, onScheduleMutated)
+      );
     };
-  }, [socket, user, isTl]);
+  }, [socket, user, isTl, syncStaffReminders]);
 
   const handleEndBreak = async () => {
     try {
@@ -268,6 +428,8 @@ const StaffShell = () => {
         <Tab.Navigator
           screenOptions={{
             headerShown: false,
+            lazy: true,
+            freezeOnBlur: true,
             tabBarActiveTintColor: COLORS.primary,
             tabBarInactiveTintColor: COLORS.textMuted,
             tabBarHideOnKeyboard: true,
@@ -450,7 +612,10 @@ const StaffShell = () => {
         activeRoute={activeRoute}
         onNavigate={navigateTo}
         onOpenProfile={() => navigateTo('Profile')}
-        onLogout={logout}
+        onLogout={() => {
+          cancelAllScheduledReminders();
+          logout();
+        }}
         avatarRefreshKey={avatarRefreshKey}
       />
 

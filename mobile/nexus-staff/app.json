@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nexus Staff",
     "slug": "nexus-staff",
-    "version": "1.0.4",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -22,7 +22,8 @@
     },
     "android": {
       "package": "com.nexuscrm.staff",
-      "versionCode": 8,
+      "versionCode": 10,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#070d1f"
@@ -51,7 +52,13 @@
         }
       ],
       "expo-secure-store",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2563eb"
+        }
+      ],
       [
         "expo-image-picker",
         {

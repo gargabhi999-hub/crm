@@ -9,13 +9,15 @@ import {
   ScrollView,
   RefreshControl,
   Alert,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../services/api';
 import { COLORS } from '../theme';
-import { GlassCard, StatCard, Badge, GradientButton, EmptyState } from '../components/UI';
+import { GlassCard, StatCard, Badge, GradientButton, EmptyState, SkeletonCardList } from '../components/UI';
+import { KeyboardSafeModalSheet, KeyboardSafeScrollView } from '../components/KeyboardSafe';
 import { Users as UsersIcon, Shield, UserCheck, Search, Plus, Edit2, Trash2, X } from 'lucide-react-native';
 
 const UsersScreen = () => {
@@ -212,6 +214,11 @@ const UsersScreen = () => {
         data={filtered}
         keyExtractor={(item) => item._id || item.id}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchUsers} />}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 14, paddingBottom: 32 }}
         ListHeaderComponent={
           <View style={{ gap: 10, marginBottom: 10 }}>
@@ -238,7 +245,13 @@ const UsersScreen = () => {
             </View>
           </View>
         }
-        ListEmptyComponent={!loading && <EmptyState icon={UsersIcon} title="No Users Found" />}
+        ListEmptyComponent={
+          loading ? (
+            <SkeletonCardList count={5} compact />
+          ) : (
+            <EmptyState icon={UsersIcon} title="No Users Found" />
+          )
+        }
         renderItem={({ item }) => (
           <GlassCard style={styles.userCard}>
             <View style={{ flex: 1 }}>
@@ -269,13 +282,12 @@ const UsersScreen = () => {
 
       {/* Create / Edit User Modal */}
       <Modal visible={modalOpen} transparent animationType="slide" onRequestClose={() => setModalOpen(false)}>
-        <View style={styles.overlay}>
-          <View style={styles.sheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{editing ? 'Edit User' : 'Create User'}</Text>
-              <TouchableOpacity onPress={() => setModalOpen(false)}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false}>
+        <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{editing ? 'Edit User' : 'Create User'}</Text>
+            <TouchableOpacity onPress={() => setModalOpen(false)}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+          </View>
+          <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.label}>FULL NAME *</Text>
               <TextInput value={form.name} onChangeText={(v) => setForm((p) => ({ ...p, name: v }))} style={styles.input} />
 
@@ -367,10 +379,9 @@ const UsersScreen = () => {
                 </>
               )}
 
-              <GradientButton title={editing ? 'Save Changes' : 'Create User'} onPress={() => submitUser(false)} loading={saving} />
-            </ScrollView>
-          </View>
-        </View>
+            <GradientButton title={editing ? 'Save Changes' : 'Create User'} onPress={() => submitUser(false)} loading={saving} />
+          </KeyboardSafeScrollView>
+        </KeyboardSafeModalSheet>
       </Modal>
 
       {/* TL Inactivation Agent Disposition Modal */}

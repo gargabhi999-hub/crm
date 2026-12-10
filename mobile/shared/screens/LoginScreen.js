@@ -4,16 +4,14 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   Image,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../contexts/AuthContext';
 import { GradientButton } from '../components/UI';
+import { KeyboardSafeScrollView } from '../components/KeyboardSafe';
 import { COLORS, GRADIENTS } from '../theme';
 import {
   Mail,
@@ -89,15 +87,11 @@ const LoginScreen = ({ appTitle = 'Nexus CRM.', appBadge = 'WORKSPACE', logoSour
       style={styles.shell}
     >
       <SafeAreaView style={{ flex: 1 }}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
+        <KeyboardSafeScrollView
+          contentContainerStyle={styles.scrollContent}
+          extraScrollHeight={36}
+          showsVerticalScrollIndicator={false}
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
             {/* Top Brand Lockup */}
             <View style={styles.brandHeader}>
               {logoSource && (
@@ -208,8 +202,7 @@ const LoginScreen = ({ appTitle = 'Nexus CRM.', appBadge = 'WORKSPACE', logoSour
                 </TouchableOpacity>
               )}
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardSafeScrollView>
       </SafeAreaView>
     </LinearGradient>
   );

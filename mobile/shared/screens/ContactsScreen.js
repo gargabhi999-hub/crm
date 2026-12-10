@@ -8,6 +8,7 @@ import {
   RefreshControl,
   ScrollView,
   Alert,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
@@ -18,6 +19,7 @@ import {
   GlassCard,
   Badge,
   EmptyState,
+  SkeletonCardList,
   getContactName,
   getContactPhone,
   openDialer,
@@ -119,6 +121,11 @@ const ContactsScreen = ({ onOpenWorkflow }) => {
         data={contacts}
         keyExtractor={(item) => item._id || item.id}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchContacts} />}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={{ gap: 10, marginBottom: 10 }}>
@@ -159,21 +166,25 @@ const ContactsScreen = ({ onOpenWorkflow }) => {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={Database}
-            title={
-              isShortPhone
-                ? 'Enter at least 5 digits'
-                : (isAdmin || isAgent) && !selectedAgent && !trimmed
-                ? 'Search or Filter Contacts'
-                : 'No Matching Contacts'
-            }
-            subtitle={
-              isAgent
-                ? 'For privacy, search by customer name or at least 5 phone digits.'
-                : 'Enter a search query or choose an agent filter above.'
-            }
-          />
+          loading ? (
+            <SkeletonCardList count={5} />
+          ) : (
+            <EmptyState
+              icon={Database}
+              title={
+                isShortPhone
+                  ? 'Enter at least 5 digits'
+                  : (isAdmin || isAgent) && !selectedAgent && !trimmed
+                  ? 'Search or Filter Contacts'
+                  : 'No Matching Contacts'
+              }
+              subtitle={
+                isAgent
+                  ? 'For privacy, search by customer name or at least 5 phone digits.'
+                  : 'Enter a search query or choose an agent filter above.'
+              }
+            />
+          )
         }
         renderItem={({ item }) => {
           const id = item._id || item.id;

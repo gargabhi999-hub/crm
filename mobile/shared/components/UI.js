@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, createContext, useContext } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   ActivityIndicator,
+  Animated,
+  Easing,
   StyleSheet,
   Linking,
   Alert,
@@ -388,4 +390,275 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
+  skelCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 10,
+  },
+  skelStatCard: {
+    width: '48.3%',
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  skelRowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  skelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
 });
+
+const SkeletonPulseContext = createContext(null);
+
+function usePulseOpacity(externalPulse) {
+  const localAnim = useRef(externalPulse || new Animated.Value(0.48)).current;
+
+  useEffect(() => {
+    if (externalPulse) return undefined;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(localAnim, {
+          toValue: 0.92,
+          duration: 680,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(localAnim, {
+          toValue: 0.44,
+          duration: 680,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [externalPulse, localAnim]);
+
+  return externalPulse || localAnim;
+}
+
+export const SkeletonContainer = ({ children, style }) => {
+  const pulse = usePulseOpacity(null);
+  return (
+    <SkeletonPulseContext.Provider value={pulse}>
+      <View style={style}>{children}</View>
+    </SkeletonPulseContext.Provider>
+  );
+};
+
+export const SkeletonBox = ({
+  width = '100%',
+  height = 14,
+  borderRadius = 8,
+  color = '#e2e8f0',
+  style,
+}) => {
+  const sharedPulse = useContext(SkeletonPulseContext);
+  const opacity = usePulseOpacity(sharedPulse);
+  return (
+    <Animated.View
+      style={[
+        {
+          width,
+          height,
+          borderRadius,
+          backgroundColor: color,
+          opacity,
+        },
+        style,
+      ]}
+    />
+  );
+};
+
+export const SkeletonStatGrid = ({ count = 4, style }) => {
+  const items = Array.from({ length: count });
+  return (
+    <SkeletonContainer style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, style]}>
+      {items.map((_, idx) => (
+        <View key={idx} style={styles.skelStatCard}>
+          <View style={styles.skelRowBetween}>
+            <SkeletonBox width="58%" height={11} borderRadius={6} />
+            <SkeletonBox width={30} height={30} borderRadius={10} color="#eef2ff" />
+          </View>
+          <SkeletonBox width="45%" height={22} borderRadius={8} style={{ marginTop: 10 }} />
+          <SkeletonBox width="65%" height={10} borderRadius={6} style={{ marginTop: 8 }} />
+        </View>
+      ))}
+    </SkeletonContainer>
+  );
+};
+
+export const SkeletonCardList = ({ count = 5, compact = false, style }) => {
+  const items = Array.from({ length: count });
+  return (
+    <SkeletonContainer style={style}>
+      {items.map((_, idx) => (
+        <View key={idx} style={styles.skelCard}>
+          <View style={styles.skelRowBetween}>
+            <View style={[styles.skelRow, { flex: 1 }]}>
+              <SkeletonBox width={38} height={38} borderRadius={12} color="#eef2ff" />
+              <View style={{ flex: 1, gap: 7 }}>
+                <SkeletonBox width={idx % 2 === 0 ? '68%' : '56%'} height={14} borderRadius={7} />
+                <SkeletonBox width="46%" height={11} borderRadius={6} />
+              </View>
+            </View>
+            <SkeletonBox width={68} height={24} borderRadius={12} color="#f1f5f9" />
+          </View>
+          {!compact && (
+            <>
+              <SkeletonBox width="88%" height={11} borderRadius={6} style={{ marginTop: 12 }} />
+              <View style={[styles.skelRowBetween, { marginTop: 12 }]}>
+                <SkeletonBox width="42%" height={30} borderRadius={10} color="#f1f5f9" />
+                <SkeletonBox width="42%" height={30} borderRadius={10} color="#eef2ff" />
+              </View>
+            </>
+          )}
+        </View>
+      ))}
+    </SkeletonContainer>
+  );
+};
+
+export const SkeletonDashboard = () => (
+  <SkeletonContainer style={{ padding: 14, paddingBottom: 32 }}>
+    <View style={[styles.skelCard, { backgroundColor: '#1e293b', borderColor: '#334155', padding: 18 }]}>
+      <View style={styles.skelRowBetween}>
+        <View style={{ flex: 1, gap: 8 }}>
+          <SkeletonBox width="45%" height={11} borderRadius={6} color="#475569" />
+          <SkeletonBox width="68%" height={20} borderRadius={8} color="#64748b" />
+          <SkeletonBox width="52%" height={12} borderRadius={6} color="#475569" />
+        </View>
+        <SkeletonBox width={58} height={28} borderRadius={14} color="#334155" />
+      </View>
+    </View>
+
+    <View style={styles.skelCard}>
+      <SkeletonBox width="40%" height={13} borderRadius={6} style={{ marginBottom: 12 }} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <SkeletonBox width={72} height={30} borderRadius={12} color="#eef2ff" />
+        <SkeletonBox width={72} height={30} borderRadius={12} color="#f1f5f9" />
+        <SkeletonBox width={84} height={30} borderRadius={12} color="#f1f5f9" />
+      </View>
+    </View>
+
+    <SkeletonBox width="38%" height={13} borderRadius={6} style={{ marginBottom: 10, marginTop: 4 }} />
+    <SkeletonStatGrid count={4} style={{ marginBottom: 14 }} />
+
+    <SkeletonBox width="44%" height={13} borderRadius={6} style={{ marginBottom: 10 }} />
+    <SkeletonStatGrid count={4} style={{ marginBottom: 14 }} />
+
+    <View style={styles.skelCard}>
+      <SkeletonBox width="50%" height={14} borderRadius={7} style={{ marginBottom: 14 }} />
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={{ marginBottom: 12 }}>
+          <View style={[styles.skelRowBetween, { marginBottom: 6 }]}>
+            <SkeletonBox width="34%" height={11} borderRadius={6} />
+            <SkeletonBox width="18%" height={11} borderRadius={6} />
+          </View>
+          <SkeletonBox width="100%" height={9} borderRadius={5} color="#f1f5f9" />
+        </View>
+      ))}
+    </View>
+  </SkeletonContainer>
+);
+
+export const SkeletonWorkflow = () => (
+  <SkeletonContainer style={{ padding: 14, paddingBottom: 32 }}>
+    <View style={[styles.skelCard, { padding: 14 }]}>
+      <View style={styles.skelRowBetween}>
+        <SkeletonBox width="46%" height={14} borderRadius={7} />
+        <SkeletonBox width={78} height={22} borderRadius={11} color="#eef2ff" />
+      </View>
+      <SkeletonBox width="100%" height={8} borderRadius={4} style={{ marginTop: 12 }} color="#f1f5f9" />
+    </View>
+
+    <View style={[styles.skelCard, { padding: 18 }]}>
+      <View style={styles.skelRow}>
+        <SkeletonBox width={48} height={48} borderRadius={16} color="#eef2ff" />
+        <View style={{ flex: 1, gap: 8 }}>
+          <SkeletonBox width="62%" height={18} borderRadius={8} />
+          <SkeletonBox width="44%" height={13} borderRadius={6} />
+        </View>
+      </View>
+      <SkeletonBox width="78%" height={12} borderRadius={6} style={{ marginTop: 16 }} />
+      <SkeletonBox width="58%" height={12} borderRadius={6} style={{ marginTop: 8 }} />
+      <View style={[styles.skelRowBetween, { marginTop: 18 }]}>
+        <SkeletonBox width="48%" height={44} borderRadius={14} color="#eef2ff" />
+        <SkeletonBox width="48%" height={44} borderRadius={14} color="#f1f5f9" />
+      </View>
+    </View>
+
+    <View style={styles.skelCard}>
+      <SkeletonBox width="48%" height={14} borderRadius={7} style={{ marginBottom: 12 }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <SkeletonBox key={i} width="48%" height={38} borderRadius={12} color="#f1f5f9" />
+        ))}
+      </View>
+    </View>
+  </SkeletonContainer>
+);
+
+export const SkeletonCustomer360 = () => (
+  <SkeletonContainer style={{ paddingVertical: 12, gap: 10 }}>
+    <View style={[styles.skelRow, { gap: 8 }]}>
+      <SkeletonBox width="31%" height={54} borderRadius={12} color="#f1f5f9" />
+      <SkeletonBox width="31%" height={54} borderRadius={12} color="#f1f5f9" />
+      <SkeletonBox width="31%" height={54} borderRadius={12} color="#f1f5f9" />
+    </View>
+    {[0, 1].map((i) => (
+      <View key={i} style={[styles.skelCard, { marginBottom: 0, padding: 12 }]}>
+        <View style={styles.skelRowBetween}>
+          <SkeletonBox width="42%" height={12} borderRadius={6} />
+          <SkeletonBox width={64} height={20} borderRadius={10} color="#eef2ff" />
+        </View>
+        <SkeletonBox width="80%" height={10} borderRadius={5} style={{ marginTop: 8 }} />
+      </View>
+    ))}
+  </SkeletonContainer>
+);
+
+export const SkeletonProfile = () => (
+  <SkeletonContainer style={{ padding: 14, paddingBottom: 32 }}>
+    <View style={[styles.skelCard, { backgroundColor: '#1e293b', borderColor: '#334155', padding: 18 }]}>
+      <View style={styles.skelRow}>
+        <SkeletonBox width={64} height={64} borderRadius={20} color="#475569" />
+        <View style={{ flex: 1, gap: 8 }}>
+          <SkeletonBox width="58%" height={18} borderRadius={8} color="#64748b" />
+          <SkeletonBox width="40%" height={12} borderRadius={6} color="#475569" />
+          <SkeletonBox width="48%" height={11} borderRadius={6} color="#334155" />
+        </View>
+      </View>
+    </View>
+
+    <SkeletonStatGrid count={4} style={{ marginBottom: 12 }} />
+
+    <View style={styles.skelCard}>
+      <SkeletonBox width="46%" height={14} borderRadius={7} style={{ marginBottom: 14 }} />
+      <View style={[styles.skelRowBetween, { alignItems: 'flex-end', height: 96, paddingTop: 12 }]}>
+        {[46, 72, 54, 88, 66, 92, 60].map((h, i) => (
+          <SkeletonBox key={i} width={22} height={h} borderRadius={6} color="#eef2ff" />
+        ))}
+      </View>
+    </View>
+
+    <View style={styles.skelCard}>
+      <SkeletonBox width="52%" height={14} borderRadius={7} style={{ marginBottom: 12 }} />
+      <SkeletonBox width="100%" height={44} borderRadius={12} color="#f1f5f9" />
+      <SkeletonBox width="100%" height={44} borderRadius={12} color="#f1f5f9" style={{ marginTop: 8 }} />
+    </View>
+  </SkeletonContainer>
+);

@@ -95,6 +95,7 @@ export async function loadStoredSession() {
 
 export async function saveAuthSession({ accessToken, refreshToken, user }) {
   if (accessToken !== undefined) {
+    invalidateApiCache();
     inMemoryAccessToken = accessToken || null;
     if (accessToken) {
       await SecureStore.setItemAsync(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
@@ -122,6 +123,7 @@ export async function saveAuthSession({ accessToken, refreshToken, user }) {
 }
 
 export async function clearAuthSession() {
+  invalidateApiCache();
   inMemoryAccessToken = null;
   inMemoryRefreshToken = null;
   await Promise.all([
@@ -139,6 +141,117 @@ const api = axios.create({
   baseURL: getApiBaseUrl(),
   timeout: 20000,
 });
+
+const GET_CACHE_TTL_MS = 8000;
+const responseCache = new Map();
+const inFlightGets = new Map();
+
+function serializeParams(params) {
+  if (!params || typeof params !== 'object') return '';
+  const keys = Object.keys(params)
+    .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '')
+    .sort();
+  if (!keys.length) return '';
+  return keys.map((k) => `${k}=${encodeURIComponent(String(params[k]))}`).join('&');
+}
+
+function buildCacheKey(url = '', config = {}) {
+  const qs = serializeParams(config?.params);
+  const tokenFlag = inMemoryAccessToken ? inMemoryAccessToken.slice(-10) : 'anon';
+  return `${getApiBaseUrl()}|${tokenFlag}|${url}${qs ? `?${qs}` : ''}`;
+}
+
+function isCacheBypassed(url = '', config = {}) {
+  if (config?.cache === false || config?.forceRefresh === true) return true;
+  if (config?.params?.refresh === true || config?.params?.refresh === 'true') return true;
+  if (config?.responseType && config.responseType !== 'json') return true;
+  return (
+    url.includes('/contacts/queue') ||
+    url.includes('/next') ||
+    url.includes('/export') ||
+    url.includes('/auth/') ||
+    url.includes('/events')
+  );
+}
+
+export function invalidateApiCache(prefix) {
+  if (!prefix) {
+    responseCache.clear();
+    return;
+  }
+  for (const key of responseCache.keys()) {
+    if (key.includes(prefix)) {
+      responseCache.delete(key);
+    }
+  }
+}
+
+const rawGet = api.get.bind(api);
+const rawPost = api.post.bind(api);
+const rawPut = api.put.bind(api);
+const rawPatch = api.patch.bind(api);
+const rawDelete = api.delete.bind(api);
+
+api.get = function cachedGet(url, config = {}) {
+  if (isCacheBypassed(url, config)) {
+    return rawGet(url, config);
+  }
+
+  const key = buildCacheKey(url, config);
+  const ttl = typeof config?.cacheTtlMs === 'number' ? config.cacheTtlMs : GET_CACHE_TTL_MS;
+  const cached = responseCache.get(key);
+  if (cached && Date.now() - cached.ts < ttl) {
+    return Promise.resolve({ ...cached.response });
+  }
+
+  if (inFlightGets.has(key)) {
+    return inFlightGets.get(key);
+  }
+
+  const reqPromise = rawGet(url, config)
+    .then((res) => {
+      if (responseCache.size > 60) {
+        const oldestKey = responseCache.keys().next().value;
+        if (oldestKey) responseCache.delete(oldestKey);
+      }
+      responseCache.set(key, { ts: Date.now(), response: res });
+      return res;
+    })
+    .finally(() => {
+      inFlightGets.delete(key);
+    });
+
+  inFlightGets.set(key, reqPromise);
+  return reqPromise;
+};
+
+api.post = function invalidatingPost(url, data, config) {
+  return rawPost(url, data, config).then((res) => {
+    invalidateApiCache();
+    return res;
+  });
+};
+
+api.put = function invalidatingPut(url, data, config) {
+  return rawPut(url, data, config).then((res) => {
+    invalidateApiCache();
+    return res;
+  });
+};
+
+api.patch = function invalidatingPatch(url, data, config) {
+  return rawPatch(url, data, config).then((res) => {
+    invalidateApiCache();
+    return res;
+  });
+};
+
+api.delete = function invalidatingDelete(url, config) {
+  return rawDelete(url, config).then((res) => {
+    invalidateApiCache();
+    return res;
+  });
+};
 
 const PUBLIC_AUTH_PATHS = [
   '/auth/login',

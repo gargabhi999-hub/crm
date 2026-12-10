@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,6 +18,7 @@ import {
   GlassCard,
   Badge,
   EmptyState,
+  SkeletonCardList,
   getContactName,
   getContactPhone,
   formatDateTime,
@@ -162,9 +164,16 @@ const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
         data={filteredItems}
         keyExtractor={(item, idx) => item._id || item.id || String(idx)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchTab} />}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 14, paddingBottom: 32 }}
         ListEmptyComponent={
-          !loading && (
+          loading ? (
+            <SkeletonCardList count={5} />
+          ) : (
             <EmptyState
               icon={tab === 'appointments' ? Calendar : tab === 'callbacks' ? Clock : PhoneOff}
               title={`No ${tab} found`}

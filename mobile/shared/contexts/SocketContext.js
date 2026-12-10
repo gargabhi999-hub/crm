@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useRef, useCallb
 import { AppState } from 'react-native';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
-import { getAccessToken, getServerUrl, rotateMobileTokens } from '../services/api';
+import { getAccessToken, getServerUrl, rotateMobileTokens, invalidateApiCache } from '../services/api';
 
 const SocketContext = createContext();
 
@@ -108,7 +108,10 @@ export const SocketProvider = ({ children }) => {
         'agent_status_changed',
         'batch_uploaded',
       ];
-      const markSync = () => setLastSyncAt(new Date().toISOString());
+      const markSync = () => {
+        invalidateApiCache();
+        setLastSyncAt(new Date().toISOString());
+      };
       syncEvents.forEach((ev) => newSocket.on(ev, markSync));
 
       setSocket(newSocket);

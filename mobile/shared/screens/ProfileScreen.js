@@ -26,12 +26,14 @@ import {
   StatCard,
   Badge,
   GradientButton,
+  SkeletonProfile,
   formatCurrency,
   formatDateOnly,
   formatDateTime,
   getNameInitials,
 } from '../components/UI';
 import { getProfileAvatarKey } from '../components/SideDrawer';
+import { KeyboardSafeModalSheet, KeyboardSafeScrollView } from '../components/KeyboardSafe';
 import {
   Camera,
   Mail,
@@ -649,8 +651,16 @@ const ProfileScreen = ({ onAvatarChanged }) => {
     { label: 'Converted', value: convertedCount, color: '#10b981' },
   ];
 
+  if (loading && !profileData && !stats) {
+    return (
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <SkeletonProfile />
+      </ScrollView>
+    );
+  }
+
   return (
-    <ScrollView
+    <KeyboardSafeScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => fetchProfileStats(false, true)} />}
@@ -913,35 +923,33 @@ const ProfileScreen = ({ onAvatarChanged }) => {
 
       {/* Edit Profile Modal */}
       <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Profile</Text>
-              <TouchableOpacity onPress={() => setEditOpen(false)}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
-            </View>
-            <Text style={styles.fieldLabel}>FULL NAME *</Text>
-            <TextInput
-              value={editName}
-              onChangeText={setEditName}
-              placeholder="Your full name"
-              placeholderTextColor="#94a3b8"
-              style={styles.input}
-            />
-            <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
-            <TextInput
-              value={editEmail}
-              onChangeText={setEditEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              placeholder="name@company.com"
-              placeholderTextColor="#94a3b8"
-              style={styles.input}
-            />
-            <GradientButton title="Save Profile" onPress={handleSaveProfile} loading={savingEdit} />
+        <KeyboardSafeModalSheet overlayStyle={styles.modalOverlay} sheetStyle={styles.modalSheet} scrollable>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Edit Profile</Text>
+            <TouchableOpacity onPress={() => setEditOpen(false)}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
           </View>
-        </View>
+          <Text style={styles.fieldLabel}>FULL NAME *</Text>
+          <TextInput
+            value={editName}
+            onChangeText={setEditName}
+            placeholder="Your full name"
+            placeholderTextColor="#94a3b8"
+            style={styles.input}
+          />
+          <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+          <TextInput
+            value={editEmail}
+            onChangeText={setEditEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            placeholder="name@company.com"
+            placeholderTextColor="#94a3b8"
+            style={styles.input}
+          />
+          <GradientButton title="Save Profile" onPress={handleSaveProfile} loading={savingEdit} />
+        </KeyboardSafeModalSheet>
       </Modal>
-    </ScrollView>
+    </KeyboardSafeScrollView>
   );
 };
 

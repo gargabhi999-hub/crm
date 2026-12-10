@@ -10,6 +10,7 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,6 +22,7 @@ import {
   StatCard,
   Badge,
   EmptyState,
+  SkeletonCardList,
   getContactName,
   getContactPhone,
   formatCurrency,
@@ -529,6 +531,11 @@ const MyLeadsScreen = () => {
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => fetchLeads(false, 1)} />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={{ gap: 11, marginBottom: 10 }}>
@@ -734,7 +741,9 @@ const MyLeadsScreen = () => {
           </View>
         }
         ListEmptyComponent={
-          !loading && (
+          loading ? (
+            <SkeletonCardList count={5} />
+          ) : (
             <EmptyState
               icon={Star}
               title="No Matching Leads Found"

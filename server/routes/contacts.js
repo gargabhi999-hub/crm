@@ -636,10 +636,68 @@ router.put('/:id/confirm-charity', verify, authorize(['superadmin', 'admin', 'tl
 router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
   try {
     const now = new Date();
+    const fiveMinLater = new Date(now.getTime() + 5 * 60 * 1000);
     const userId = req.user._id || req.user.id;
     const contactQuery = { assignedTo: userId, isDeleted: false };
     const notifications = [];
     const seen = new Set(); // Prevent duplicates across contacts and dedicated tables
+
+    const getName = (f = {}) => f?.Name || f?.name || f?.['Customer Name'] || 'Unknown';
+    const getPhone = (f = {}) => f?.Phone || f?.phone || f?.Mobile || f?.mobile || '';
+
+    // --- Upcoming within 5 min: Appointments & Callbacks ---
+    const [upcomingAppts, upcomingCbs] = await Promise.all([
+      prisma.contact.findMany({
+        where: { ...contactQuery, disposition: 'Appointment', appointmentDt: { gte: now, lte: fiveMinLater } },
+        orderBy: { appointmentDt: 'asc' },
+        take: 10,
+      }),
+      prisma.contact.findMany({
+        where: {
+          ...contactQuery,
+          OR: [{ disposition: 'CallBack' }, { status: 'Call Back' }],
+          callBackDt: { gte: now, lte: fiveMinLater },
+        },
+        orderBy: { callBackDt: 'asc' },
+        take: 10,
+      }),
+    ]);
+
+    upcomingAppts.forEach((a) => {
+      const key = `up_appt_${a.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const mins = Math.max(1, Math.round((new Date(a.appointmentDt) - now) / 60000));
+      const phone = getPhone(a.fields);
+      notifications.push({
+        contactId: a.id,
+        phone,
+        scheduledAt: a.appointmentDt,
+        breached: false,
+        type: 'appointment',
+        title: `Appointment in ${mins} Min`,
+        message: `${getName(a.fields)}${phone ? ` (${phone})` : ''} at ${new Date(a.appointmentDt).toLocaleTimeString()}`,
+        path: '/appointments',
+      });
+    });
+
+    upcomingCbs.forEach((c) => {
+      const key = `up_cb_${c.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const mins = Math.max(1, Math.round((new Date(c.callBackDt) - now) / 60000));
+      const phone = getPhone(c.fields);
+      notifications.push({
+        contactId: c.id,
+        phone,
+        scheduledAt: c.callBackDt,
+        breached: false,
+        type: 'callback',
+        title: `Callback in ${mins} Min`,
+        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} at ${new Date(c.callBackDt).toLocaleTimeString()}`,
+        path: '/callbacks',
+      });
+    });
 
     // --- Past-due Callbacks from contacts table ---
     const pastDueCallbackContacts = await prisma.contact.findMany({
@@ -650,9 +708,11 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       const key = `cb_contact_${c.id}`;
       if (seen.has(key)) return;
       seen.add(key);
+      const phone = getPhone(c.fields);
       notifications.push({
+        contactId: c.id, phone, scheduledAt: c.callBackDt, breached: true,
         type: 'callback', title: '⚠️ Callback Breached',
-        message: `${(c.fields || {}).Name || (c.fields || {}).name || 'Unknown'} — was due at ${c.callBackDt ? new Date(c.callBackDt).toLocaleString() : ''}`,
+        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} — was due at ${c.callBackDt ? new Date(c.callBackDt).toLocaleString() : ''}`,
         path: '/callbacks'
       });
     });
@@ -666,9 +726,11 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       const key = `cb_record_${cb.contactId || cb.id}`;
       if (seen.has(key)) return;
       seen.add(key);
+      const phone = getPhone(cb.fields);
       notifications.push({
+        contactId: cb.contactId || cb.id, phone, scheduledAt: cb.callBackDt, breached: true,
         type: 'callback', title: '⚠️ Callback Breached',
-        message: `${(cb.fields || {}).Name || (cb.fields || {}).name || 'Unknown'} — was due at ${cb.callBackDt ? new Date(cb.callBackDt).toLocaleString() : ''}`,
+        message: `${getName(cb.fields)}${phone ? ` (${phone})` : ''} — was due at ${cb.callBackDt ? new Date(cb.callBackDt).toLocaleString() : ''}`,
         path: '/callbacks'
       });
     });
@@ -682,9 +744,11 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       const key = `appt_contact_${c.id}`;
       if (seen.has(key)) return;
       seen.add(key);
+      const phone = getPhone(c.fields);
       notifications.push({
+        contactId: c.id, phone, scheduledAt: c.appointmentDt, breached: true,
         type: 'appointment', title: '⚠️ Appointment Breached',
-        message: `${(c.fields || {}).Name || (c.fields || {}).name || 'Unknown'} — was due at ${c.appointmentDt ? new Date(c.appointmentDt).toLocaleString() : ''}`,
+        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} — was due at ${c.appointmentDt ? new Date(c.appointmentDt).toLocaleString() : ''}`,
         path: '/appointments'
       });
     });
@@ -698,9 +762,11 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       const key = `appt_record_${appt.contactId || appt.id}`;
       if (seen.has(key)) return;
       seen.add(key);
+      const phone = getPhone(appt.fields);
       notifications.push({
+        contactId: appt.contactId || appt.id, phone, scheduledAt: appt.appointmentDt, breached: true,
         type: 'appointment', title: '⚠️ Appointment Breached',
-        message: `${(appt.fields || {}).Name || (appt.fields || {}).name || 'Unknown'} — was due at ${appt.appointmentDt ? new Date(appt.appointmentDt).toLocaleString() : ''}`,
+        message: `${getName(appt.fields)}${phone ? ` (${phone})` : ''} — was due at ${appt.appointmentDt ? new Date(appt.appointmentDt).toLocaleString() : ''}`,
         path: '/appointments'
       });
     });

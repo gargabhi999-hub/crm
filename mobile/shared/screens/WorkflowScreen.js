@@ -21,6 +21,8 @@ import {
   GlassCard,
   GradientButton,
   Badge,
+  SkeletonWorkflow,
+  SkeletonCustomer360,
   getContactName,
   getContactPhone,
   openDialer,
@@ -30,6 +32,7 @@ import {
   formatCurrency,
 } from '../components/UI';
 import DateTimeField from '../components/DateTimeField';
+import { KeyboardSafeScrollView } from '../components/KeyboardSafe';
 import { pickAndExtractReceipt } from '../components/ReceiptModals';
 import {
   PhoneCall,
@@ -410,10 +413,9 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
 
   if (loading && !queueData) {
     return (
-      <View style={styles.centerLoader}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loaderTxt}>Loading Calling Queue...</Text>
-      </View>
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <SkeletonWorkflow />
+      </ScrollView>
     );
   }
 
@@ -436,9 +438,10 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
         </View>
       )}
 
-      <ScrollView
+      <KeyboardSafeScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
+        extraScrollHeight={36}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => fetchNext()} />}
       >
         {/* Properly Aligned Queue Progress Header */}
@@ -705,12 +708,7 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
                 </View>
 
                 {loading360 ? (
-                  <View style={{ paddingVertical: 18, alignItems: 'center', gap: 8 }}>
-                    <ActivityIndicator size="small" color={COLORS.primary} />
-                    <Text style={{ fontSize: 12, color: COLORS.textMuted, fontWeight: '600' }}>
-                      Loading Customer 360 history...
-                    </Text>
-                  </View>
+                  <SkeletonCustomer360 />
                 ) : !customer360 ? (
                   <Text style={styles.emptyListTxt}>No Customer 360 history found.</Text>
                 ) : (
@@ -977,7 +975,7 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
             </GlassCard>
           </>
         )}
-      </ScrollView>
+      </KeyboardSafeScrollView>
     </View>
   );
 };

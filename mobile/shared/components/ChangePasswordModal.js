@@ -6,12 +6,11 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { COLORS } from '../theme';
 import { GradientButton } from './UI';
+import { KeyboardSafeModalSheet } from './KeyboardSafe';
 import { KeyRound, X, ShieldAlert, CheckCircle2, LogOut } from 'lucide-react-native';
 
 const ChangePasswordModal = ({ visible, onClose }) => {
@@ -58,11 +57,7 @@ const ChangePasswordModal = ({ visible, onClose }) => {
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={resetAndClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
-      >
-        <View style={styles.card}>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.card} scrollable>
           <View style={styles.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <KeyRound size={19} color={COLORS.primary} />
@@ -152,8 +147,7 @@ const ChangePasswordModal = ({ visible, onClose }) => {
               <Text style={[styles.actionText, { color: COLORS.textSecondary }]}>Sign Out All Devices</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </KeyboardAvoidingView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };

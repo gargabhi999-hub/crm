@@ -14,6 +14,7 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import { COLORS, DISPOSITIONS, LEAD_STATUS_OPTIONS } from '../theme';
 import { GradientButton, getContactName, getContactPhone, openDialer } from './UI';
+import { KeyboardSafeModalSheet, KeyboardSafeScrollView } from './KeyboardSafe';
 import { X, PhoneCall, Clock } from 'lucide-react-native';
 
 const DueTaskModal = ({ onDisposed }) => {
@@ -108,21 +109,20 @@ const DueTaskModal = ({ onDisposed }) => {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Clock size={19} color={COLORS.warning} />
-              <Text style={styles.title}>
-                {taskData?.type === 'callback' ? 'Callback Due Now' : 'Appointment Due'}
-              </Text>
-            </View>
-            <TouchableOpacity onPress={() => setVisible(false)}>
-              <X size={20} color={COLORS.textMuted} />
-            </TouchableOpacity>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet}>
+        <View style={styles.header}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Clock size={19} color={COLORS.warning} />
+            <Text style={styles.title}>
+              {taskData?.type === 'callback' ? 'Callback Due Now' : 'Appointment Due'}
+            </Text>
           </View>
+          <TouchableOpacity onPress={() => setVisible(false)}>
+            <X size={20} color={COLORS.textMuted} />
+          </TouchableOpacity>
+        </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+        <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.contactBanner}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.contactName}>{name}</Text>
@@ -191,9 +191,8 @@ const DueTaskModal = ({ onDisposed }) => {
             />
 
             <GradientButton title="Submit Disposition" onPress={handleSubmit} loading={submitting} style={{ marginTop: 8 }} />
-          </ScrollView>
-        </View>
-      </View>
+        </KeyboardSafeScrollView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };

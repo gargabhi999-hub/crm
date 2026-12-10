@@ -30,6 +30,7 @@ import {
   openWhatsApp,
 } from './UI';
 import DateTimeField from './DateTimeField';
+import { KeyboardSafeModalSheet, KeyboardSafeScrollView } from './KeyboardSafe';
 import {
   X,
   Camera,
@@ -164,13 +165,12 @@ export const ReceiptUploadModal = ({ lead, onClose, onSuccess }) => {
 
   return (
     <Modal visible={!!lead} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Upload Receipt & Convert</Text>
-            <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
-          </View>
-          <ScrollView showsVerticalScrollIndicator={false}>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Upload Receipt & Convert</Text>
+          <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+        </View>
+        <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.sub}>Lead: {getContactName(lead.fields)}</Text>
             <View style={styles.rowBtns}>
               <TouchableOpacity onPress={() => handlePick(true)} style={styles.pickerBtn}>
@@ -199,9 +199,8 @@ export const ReceiptUploadModal = ({ lead, onClose, onSuccess }) => {
             <TextInput value={remarks} onChangeText={setRemarks} multiline style={[styles.input, { height: 70, paddingTop: 10, textAlignVertical: 'top' }]} />
 
             <GradientButton title="Convert & Save" onPress={handleSubmit} loading={submitting} />
-          </ScrollView>
-        </View>
-      </View>
+        </KeyboardSafeScrollView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };
@@ -286,13 +285,12 @@ export const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }
 
   return (
     <Modal visible={!!lead && !!newStatus} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Update Status: {newStatus}</Text>
-            <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
-          </View>
-          <ScrollView showsVerticalScrollIndicator={false}>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Update Status: {newStatus}</Text>
+          <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+        </View>
+        <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.sub}>Updating {getContactName(lead.fields)}</Text>
             {newStatus === 'Converted' && (
               <>
@@ -343,9 +341,8 @@ export const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }
               style={[styles.input, { height: 80, paddingTop: 10, textAlignVertical: 'top' }]}
             />
             <GradientButton title="Save Status & Remarks" onPress={handleSave} loading={submitting} />
-          </ScrollView>
-        </View>
-      </View>
+        </KeyboardSafeScrollView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };
@@ -403,25 +400,23 @@ export const CharityConfirmModal = ({ lead, onClose, onSuccess }) => {
 
   return (
     <Modal visible={!!lead} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <ShieldCheck size={19} color={COLORS.success} />
-              <Text style={styles.title}>Confirm by Charity</Text>
-            </View>
-            <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet} scrollable>
+        <View style={styles.header}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ShieldCheck size={19} color={COLORS.success} />
+            <Text style={styles.title}>Confirm by Charity</Text>
           </View>
-          <Text style={styles.sub}>
-            Donor: {getContactName(lead.fields)} | Agent UTR: {lead.transactionId || 'N/A'} | Agent Amount: {formatCurrency(lead.leadAmount)}
-          </Text>
-          <Text style={styles.label}>CHARITY UTR / TRANSACTION ID *</Text>
-          <TextInput value={utrCharity} onChangeText={setUtrCharity} placeholder="Charity verified UTR" placeholderTextColor="#94a3b8" style={styles.input} />
-          <Text style={styles.label}>CONFIRMED CHARITY AMOUNT (₹) *</Text>
-          <TextInput keyboardType="numeric" value={charityAmount} onChangeText={setCharityAmount} placeholderTextColor="#94a3b8" style={styles.input} />
-          <GradientButton title="Confirm Charity Receipt" onPress={handleSubmit} loading={submitting} />
+          <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
         </View>
-      </View>
+        <Text style={styles.sub}>
+          Donor: {getContactName(lead.fields)} | Agent UTR: {lead.transactionId || 'N/A'} | Agent Amount: {formatCurrency(lead.leadAmount)}
+        </Text>
+        <Text style={styles.label}>CHARITY UTR / TRANSACTION ID *</Text>
+        <TextInput value={utrCharity} onChangeText={setUtrCharity} placeholder="Charity verified UTR" placeholderTextColor="#94a3b8" style={styles.input} />
+        <Text style={styles.label}>CONFIRMED CHARITY AMOUNT (₹) *</Text>
+        <TextInput keyboardType="numeric" value={charityAmount} onChangeText={setCharityAmount} placeholderTextColor="#94a3b8" style={styles.input} />
+        <GradientButton title="Confirm Charity Receipt" onPress={handleSubmit} loading={submitting} />
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };
@@ -494,16 +489,15 @@ export const CreateLeadModal = ({ visible, onClose, onSave, submitting }) => {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Plus size={19} color={COLORS.primary} />
-              <Text style={styles.title}>Create New Lead</Text>
-            </View>
-            <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet}>
+        <View style={styles.header}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Plus size={19} color={COLORS.primary} />
+            <Text style={styles.title}>Create New Lead</Text>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+        </View>
+        <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.label}>CONTACT NAME *</Text>
             <TextInput value={form.name} onChangeText={(v) => setForm((p) => ({ ...p, name: v }))} placeholder="Enter client's full name" placeholderTextColor="#94a3b8" style={styles.input} />
             <Text style={styles.label}>PHONE NUMBER *</Text>
@@ -582,9 +576,8 @@ export const CreateLeadModal = ({ visible, onClose, onSave, submitting }) => {
             <Text style={styles.label}>REMARKS & CLIENT NOTES</Text>
             <TextInput value={form.remarks} onChangeText={(v) => setForm((p) => ({ ...p, remarks: v }))} multiline placeholder="Enter conversation details or payment notes..." placeholderTextColor="#94a3b8" style={[styles.input, { height: 74, paddingTop: 10, textAlignVertical: 'top' }]} />
             <GradientButton title="Create Lead" onPress={handleSave} loading={submitting} />
-          </ScrollView>
-        </View>
-      </View>
+        </KeyboardSafeScrollView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };
@@ -680,20 +673,19 @@ export const CallActionModal = ({ lead, onClose, onSubmit }) => {
 
   return (
     <Modal visible={!!lead} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <PhoneCall size={19} color={COLORS.primary} />
-              <View>
-                <Text style={styles.title}>Log Call Action</Text>
-                <Text style={{ fontSize: 12, color: COLORS.textMuted }}>{getContactName(lead.fields)}</Text>
-              </View>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet}>
+        <View style={styles.header}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <PhoneCall size={19} color={COLORS.primary} />
+            <View>
+              <Text style={styles.title}>Log Call Action</Text>
+              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>{getContactName(lead.fields)}</Text>
             </View>
-            <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
           </View>
+          <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+        </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+        <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
             {!action ? (
               <View style={{ gap: 10, paddingVertical: 6 }}>
                 <Text style={styles.sub}>
@@ -793,9 +785,8 @@ export const CallActionModal = ({ lead, onClose, onSubmit }) => {
                 <GradientButton title="Save & Clone Record" onPress={handleSave} loading={submitting} />
               </View>
             )}
-          </ScrollView>
-        </View>
-      </View>
+        </KeyboardSafeScrollView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };
@@ -869,9 +860,8 @@ export const LeadDetailModal = ({
 
   return (
     <Modal visible={!!lead} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={[styles.sheet, { maxHeight: '92%' }]}>
-          {/* Header */}
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet} maxHeightRatio={0.92}>
+        {/* Header */}
           <View style={styles.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
               {rowNumber !== undefined && rowNumber !== null && (
@@ -958,7 +948,7 @@ export const LeadDetailModal = ({
             })}
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
             {activeTab === 'details' && (
               <>
                 <View style={styles.metricsGrid}>
@@ -1113,9 +1103,8 @@ export const LeadDetailModal = ({
                 </View>
               )
             )}
-          </ScrollView>
-        </View>
-      </View>
+        </KeyboardSafeScrollView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };
@@ -1165,9 +1154,8 @@ export const ConversionHistoryModal = ({
 
   return (
     <Modal visible={!!contact} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={[styles.sheet, { maxHeight: '88%' }]}>
-          <View style={styles.header}>
+      <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet} maxHeightRatio={0.88}>
+        <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Conversion History</Text>
               <Text style={styles.sub}>{contact.name} ({contact.phone})</Text>
@@ -1181,7 +1169,7 @@ export const ConversionHistoryModal = ({
             <TouchableOpacity onPress={onClose}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
             {loading ? (
               <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: 30 }} />
             ) : historyData.length === 0 ? (
@@ -1241,9 +1229,8 @@ export const ConversionHistoryModal = ({
                 );
               })
             )}
-          </ScrollView>
-        </View>
-      </View>
+        </KeyboardSafeScrollView>
+      </KeyboardSafeModalSheet>
     </Modal>
   );
 };

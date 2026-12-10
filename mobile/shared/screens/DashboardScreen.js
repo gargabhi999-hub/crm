@@ -14,7 +14,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../services/api';
 import { COLORS, GRADIENTS } from '../theme';
-import { StatCard, GlassCard, GradientButton, formatCurrency } from '../components/UI';
+import { StatCard, GlassCard, GradientButton, SkeletonDashboard, formatCurrency } from '../components/UI';
+import { KeyboardSafeModalSheet } from '../components/KeyboardSafe';
 import {
   Users,
   Clock,
@@ -192,6 +193,14 @@ const DashboardScreen = ({ onNavigate }) => {
   const maxQueue = Math.max(1, ...queues.map((q) => (q.pending || 0) + (q.disposed || 0)));
   const maxAdminRev = Math.max(1, ...adminStats.map((a) => a.totalLeadAmount || 0));
 
+  if (loading && !stats) {
+    return (
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <SkeletonDashboard />
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView
       style={styles.container}
@@ -367,45 +376,41 @@ const DashboardScreen = ({ onNavigate }) => {
 
       {/* Admin Notification Receiver Mail Modal */}
       <Modal visible={showSettings} transparent animationType="fade" onRequestClose={() => setShowSettings(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Conversion Receiver Email</Text>
-              <TouchableOpacity onPress={() => setShowSettings(false)}><X size={18} color={COLORS.textMuted} /></TouchableOpacity>
-            </View>
-            <TextInput
-              value={receiverMail}
-              onChangeText={setReceiverMail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              placeholder="notifications@company.com"
-              style={styles.modalInput}
-            />
-            <GradientButton title="Save Settings" onPress={handleSaveAdminMail} loading={savingSettings} />
+        <KeyboardSafeModalSheet overlayStyle={styles.modalOverlay} sheetStyle={styles.modalBox} scrollable>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Conversion Receiver Email</Text>
+            <TouchableOpacity onPress={() => setShowSettings(false)}><X size={18} color={COLORS.textMuted} /></TouchableOpacity>
           </View>
-        </View>
+          <TextInput
+            value={receiverMail}
+            onChangeText={setReceiverMail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            placeholder="notifications@company.com"
+            style={styles.modalInput}
+          />
+          <GradientButton title="Save Settings" onPress={handleSaveAdminMail} loading={savingSettings} />
+        </KeyboardSafeModalSheet>
       </Modal>
 
       {/* SuperAdmin Wipe Modal */}
       <Modal visible={wipeModal} transparent animationType="fade" onRequestClose={() => setWipeModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: COLORS.danger }]}>Global System Wipe</Text>
-              <TouchableOpacity onPress={() => setWipeModal(false)}><X size={18} color={COLORS.textMuted} /></TouchableOpacity>
-            </View>
-            <Text style={styles.modalDesc}>
-              This permanently deletes ALL users, contacts, leads, appointments, and callbacks except your SuperAdmin account. Type DELETE to confirm.
-            </Text>
-            <TextInput
-              value={wipeConfirmText}
-              onChangeText={setWipeConfirmText}
-              placeholder="Type DELETE"
-              style={styles.modalInput}
-            />
-            <GradientButton title="Execute Global Wipe" colors={GRADIENTS.dangerCta} onPress={handleGlobalWipe} />
+        <KeyboardSafeModalSheet overlayStyle={styles.modalOverlay} sheetStyle={styles.modalBox} scrollable>
+          <View style={styles.modalHeader}>
+            <Text style={[styles.modalTitle, { color: COLORS.danger }]}>Global System Wipe</Text>
+            <TouchableOpacity onPress={() => setWipeModal(false)}><X size={18} color={COLORS.textMuted} /></TouchableOpacity>
           </View>
-        </View>
+          <Text style={styles.modalDesc}>
+            This permanently deletes ALL users, contacts, leads, appointments, and callbacks except your SuperAdmin account. Type DELETE to confirm.
+          </Text>
+          <TextInput
+            value={wipeConfirmText}
+            onChangeText={setWipeConfirmText}
+            placeholder="Type DELETE"
+            style={styles.modalInput}
+          />
+          <GradientButton title="Execute Global Wipe" colors={GRADIENTS.dangerCta} onPress={handleGlobalWipe} />
+        </KeyboardSafeModalSheet>
       </Modal>
     </ScrollView>
   );

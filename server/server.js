@@ -329,30 +329,72 @@ function syncDatabase() {
 }
 
 // --- Missed/Upcoming Reminders Check Workers ---
+function extractContactMeta(fields = {}) {
+  const f = fields || {};
+  const contactName =
+    f.Name || f.name || f['Customer Name'] || f['Client Name'] || f['Full Name'] || 'Unknown';
+  const phone =
+    f.Phone || f.phone || f.Mobile || f.mobile || f['Phone Number'] || f['Mobile Number'] || '';
+  return { contactName, phone };
+}
+
 let isCheckingAppointments = false;
 async function checkAppointments(io) {
   if (isCheckingAppointments) return;
   isCheckingAppointments = true;
   try {
     const now = new Date();
-    const upcoming = await prisma.contact.findMany({
-      where: {
-        disposition: 'Appointment',
-        appointmentDt: { gte: now, lte: new Date(now.getTime() + 10 * 60 * 1000) },
-        reminderSent: { not: true },
-      },
-      take: 50,
-    });
+    const fiveMinLater = new Date(now.getTime() + 5 * 60 * 1000);
+    const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+
+    const [upcoming, breached] = await Promise.all([
+      prisma.contact.findMany({
+        where: {
+          isDeleted: false,
+          disposition: 'Appointment',
+          appointmentDt: { gte: now, lte: fiveMinLater },
+          reminderSent: { not: true },
+        },
+        take: 50,
+      }),
+      prisma.contact.findMany({
+        where: {
+          isDeleted: false,
+          disposition: 'Appointment',
+          appointmentDt: { lte: now, gte: twoHoursAgo },
+          lateNotified: { not: true },
+        },
+        take: 50,
+      }),
+    ]);
 
     for (const appt of upcoming) {
+      const { contactName, phone } = extractContactMeta(appt.fields);
       io.emit('appointment_reminder', {
+        contactId: appt.id,
         appointmentId: appt.id,
-        contactName: (appt.fields || {}).Name || (appt.fields || {}).name || 'Unknown',
+        contactName,
+        phone,
         appointmentTime: appt.appointmentDt,
         agentId: appt.assignedTo,
         minutesUntil: Math.max(0, Math.round((new Date(appt.appointmentDt) - now) / 60000)),
+        stage: '5min_warning',
       });
       await prisma.contact.update({ where: { id: appt.id }, data: { reminderSent: true } });
+    }
+
+    for (const appt of breached) {
+      const { contactName, phone } = extractContactMeta(appt.fields);
+      io.emit('appointment_breached', {
+        contactId: appt.id,
+        appointmentId: appt.id,
+        contactName,
+        phone,
+        appointmentTime: appt.appointmentDt,
+        agentId: appt.assignedTo,
+        stage: 'breached',
+      });
+      await prisma.contact.update({ where: { id: appt.id }, data: { lateNotified: true } });
     }
   } catch {
     // Silent catch during transient network hiccup
@@ -367,25 +409,58 @@ async function checkCallbacks(io) {
   isCheckingCallbacks = true;
   try {
     const now = new Date();
-    const upcoming = await prisma.contact.findMany({
-      where: {
-        OR: [{ disposition: 'CallBack' }, { status: 'Call Back' }],
-        callBackDt: { gte: now, lte: new Date(now.getTime() + 2.5 * 60 * 1000) },
-        cbReminderSent: { not: true },
-      },
-      take: 50,
-    });
+    const fiveMinLater = new Date(now.getTime() + 5 * 60 * 1000);
+    const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+
+    const [upcoming, breached] = await Promise.all([
+      prisma.contact.findMany({
+        where: {
+          isDeleted: false,
+          OR: [{ disposition: 'CallBack' }, { status: 'Call Back' }],
+          callBackDt: { gte: now, lte: fiveMinLater },
+          cbReminderSent: { not: true },
+        },
+        take: 50,
+      }),
+      prisma.contact.findMany({
+        where: {
+          isDeleted: false,
+          OR: [{ disposition: 'CallBack' }, { status: 'Call Back' }],
+          callBackDt: { lte: now, gte: twoHoursAgo },
+          lateNotified: { not: true },
+        },
+        take: 50,
+      }),
+    ]);
 
     for (const cb of upcoming) {
+      const { contactName, phone } = extractContactMeta(cb.fields);
       io.emit('callback_reminder', {
+        contactId: cb.id,
         callbackId: cb.id,
-        contactName: (cb.fields || {}).Name || (cb.fields || {}).name || 'Unknown',
+        contactName,
+        phone,
         callbackTime: cb.callBackDt,
         agentId: cb.assignedTo,
         isLeadCallback: cb.status === 'Call Back',
         minutesUntil: Math.max(0, Math.round((new Date(cb.callBackDt) - now) / 60000)),
+        stage: '5min_warning',
       });
       await prisma.contact.update({ where: { id: cb.id }, data: { cbReminderSent: true } });
+    }
+
+    for (const cb of breached) {
+      const { contactName, phone } = extractContactMeta(cb.fields);
+      io.emit('callback_breached', {
+        contactId: cb.id,
+        callbackId: cb.id,
+        contactName,
+        phone,
+        callbackTime: cb.callBackDt,
+        agentId: cb.assignedTo,
+        stage: 'breached',
+      });
+      await prisma.contact.update({ where: { id: cb.id }, data: { lateNotified: true } });
     }
   } catch {
     // Silent catch during transient network hiccup
@@ -447,8 +522,8 @@ async function start() {
 
   server.listen(PORT, () => {
     console.log(`🚀 CRM Monolithic Server running on http://localhost:${PORT}`);
-    setInterval(() => checkAppointments(io), 30000);
-    setInterval(() => checkCallbacks(io), 30000);
+    setInterval(() => checkAppointments(io), 20000);
+    setInterval(() => checkCallbacks(io), 20000);
     setInterval(checkInactiveSessions, 60000);
     startEmailReplyWorker();
   });

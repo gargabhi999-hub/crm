@@ -14,7 +14,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api, { getApiBaseUrl, getAccessToken } from '../services/api';
 import { COLORS } from '../theme';
-import { GlassCard, StatCard, GradientButton, formatCurrency } from '../components/UI';
+import { GlassCard, StatCard, GradientButton, SkeletonStatGrid, SkeletonCardList, formatCurrency } from '../components/UI';
 import { BarChart2, Download, Star, PhoneCall, CheckCircle2 } from 'lucide-react-native';
 
 const REPORT_TYPES = [
@@ -246,23 +246,31 @@ const ReportsScreen = () => {
         <GradientButton title="Export & Share Excel (.xlsx)" icon={Download} onPress={handleExport} loading={exporting} />
       </GlassCard>
 
-      <View style={styles.statsRow}>
-        <StatCard title="Calls Today" value={stats?.todayCalls || 0} subtext="Disposed" icon={PhoneCall} accent="#06b6d4" />
-        <StatCard title="Converted" value={stats?.lead || 0} subtext={formatCurrency(stats?.totalLeadAmount)} icon={CheckCircle2} accent="#10b981" />
-      </View>
+      {loading && !stats ? (
+        <SkeletonStatGrid count={2} />
+      ) : (
+        <View style={styles.statsRow}>
+          <StatCard title="Calls Today" value={stats?.todayCalls || 0} subtext="Disposed" icon={PhoneCall} accent="#06b6d4" />
+          <StatCard title="Converted" value={stats?.lead || 0} subtext={formatCurrency(stats?.totalLeadAmount)} icon={CheckCircle2} accent="#10b981" />
+        </View>
+      )}
 
       <GlassCard style={{ gap: 8 }}>
         <Text style={styles.heading}>Preview ({preview?.rows?.length || 0} rows)</Text>
-        {(preview?.rows || []).slice(0, 15).map((row, i) => (
-          <View key={i} style={styles.previewRow}>
-            <Text style={styles.previewMain} numberOfLines={1}>
-              {row.Name || row.name || row['Agent Name'] || row['Donor Name'] || `Row #${i + 1}`}
-            </Text>
-            <Text style={styles.previewMeta} numberOfLines={1}>
-              {Object.entries(row).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' • ')}
-            </Text>
-          </View>
-        ))}
+        {loading && !preview?.rows?.length ? (
+          <SkeletonCardList count={3} compact />
+        ) : (
+          (preview?.rows || []).slice(0, 15).map((row, i) => (
+            <View key={i} style={styles.previewRow}>
+              <Text style={styles.previewMain} numberOfLines={1}>
+                {row.Name || row.name || row['Agent Name'] || row['Donor Name'] || `Row #${i + 1}`}
+              </Text>
+              <Text style={styles.previewMeta} numberOfLines={1}>
+                {Object.entries(row).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' • ')}
+              </Text>
+            </View>
+          ))
+        )}
         {(!preview?.rows || preview.rows.length === 0) && (
           <Text style={styles.emptyMeta}>No records match the selected filters.</Text>
         )}

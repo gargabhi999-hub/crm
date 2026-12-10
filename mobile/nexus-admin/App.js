@@ -259,12 +259,23 @@ const AdminShell = () => {
         notifyPhone: false,
       });
 
+    const onStaffLogin = (data) =>
+      pushAlert({
+        idPrefix: 'slogin',
+        type: 'login',
+        title: 'Staff Logged In',
+        message: `${data?.name || data?.username || 'A staff member'} (${data?.role || 'staff'}) logged in.`,
+        path: 'Ops',
+        notifyPhone: true,
+      });
+
     socket.on('batch_uploaded', onBatch);
     socket.on('lead_created', onLeadCreated);
     socket.on('lead_disposed', onLeadUpdated);
     socket.on('lead_updated', onLeadUpdated);
     socket.on('contact_disposed', onContactDisposed);
     socket.on('agent_status_changed', onAgentStatus);
+    socket.on('staff_login', onStaffLogin);
     return () => {
       socket.off('batch_uploaded', onBatch);
       socket.off('lead_created', onLeadCreated);
@@ -272,6 +283,7 @@ const AdminShell = () => {
       socket.off('lead_updated', onLeadUpdated);
       socket.off('contact_disposed', onContactDisposed);
       socket.off('agent_status_changed', onAgentStatus);
+      socket.off('staff_login', onStaffLogin);
     };
   }, [socket]);
 
@@ -303,6 +315,8 @@ const AdminShell = () => {
         <Tab.Navigator
           screenOptions={{
             headerShown: false,
+            lazy: true,
+            freezeOnBlur: true,
             tabBarActiveTintColor: COLORS.primary,
             tabBarInactiveTintColor: COLORS.textMuted,
             tabBarHideOnKeyboard: true,
