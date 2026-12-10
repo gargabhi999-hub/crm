@@ -327,20 +327,34 @@ const Users = () => {
       </div>
 
       <div className="grid-stats" style={{ marginBottom: 20 }}>
-        {isSuperAdmin && (
-          <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{ width: 36, height: 36, background: 'rgba(245,158,11,0.12)', color: '#f59e0b', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Shield size={16} /></div>
-            <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{admins.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Admins</div></div>
-          </div>
+        {loading ? (
+          Array.from({ length: isSuperAdmin ? 3 : 2 }).map((_, i) => (
+            <div key={i} className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div className="skeleton" style={{ width: 36, height: 36, borderRadius: 'var(--r-md)', flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <div className="skeleton" style={{ height: 22, width: 42, borderRadius: 6, marginBottom: 6 }} />
+                <div className="skeleton" style={{ height: 10, width: 76, borderRadius: 5 }} />
+              </div>
+            </div>
+          ))
+        ) : (
+          <>
+            {isSuperAdmin && (
+              <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{ width: 36, height: 36, background: 'rgba(245,158,11,0.12)', color: '#f59e0b', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Shield size={16} /></div>
+                <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{admins.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Admins</div></div>
+              </div>
+            )}
+            <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{ width: 36, height: 36, background: 'var(--primary-light)', color: 'var(--primary)', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UserCheck size={16} /></div>
+              <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{tls.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Team Leads</div></div>
+            </div>
+            <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{ width: 36, height: 36, background: 'var(--success-light)', color: 'var(--success)', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UsersIcon size={16} /></div>
+              <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{agents.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Agents</div></div>
+            </div>
+          </>
         )}
-        <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 36, height: 36, background: 'var(--primary-light)', color: 'var(--primary)', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UserCheck size={16} /></div>
-          <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{tls.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Team Leads</div></div>
-        </div>
-        <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 36, height: 36, background: 'var(--success-light)', color: 'var(--success)', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UsersIcon size={16} /></div>
-          <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{agents.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Agents</div></div>
-        </div>
       </div>
 
       <div className="glass-panel" style={{ marginBottom: 20, padding: 12, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -398,11 +412,31 @@ const Users = () => {
             </thead>
             <tbody>
               {loading ? (
-                Array.from({ length: 4 }).map((_, i) => (
+                Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i}>
-                    {Array.from({ length: isSuperAdmin ? 6 : isAdmin ? 5 : 4 }).map((_, j) => (
-                      <td key={j}><div className="skeleton" style={{ height: 14, width: '80%', borderRadius: 6 }} /></td>
-                    ))}
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <div className="skeleton" style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0 }} />
+                        <div>
+                          <div className="skeleton" style={{ height: 13, width: 108, marginBottom: 5 }} />
+                          <div className="skeleton" style={{ height: 10, width: 74 }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td><div className="skeleton" style={{ height: 22, width: 72, borderRadius: 999 }} /></td>
+                    <td><div className="skeleton" style={{ height: 22, width: 62, borderRadius: 999 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 128 }} /></td>
+                    {isSuperAdmin && (
+                      <td><div className="skeleton" style={{ height: 26, width: 110, borderRadius: 8 }} /></td>
+                    )}
+                    {(isSuperAdmin || isAdmin) && (
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                          <div className="skeleton" style={{ width: 30, height: 30, borderRadius: 8 }} />
+                          <div className="skeleton" style={{ width: 30, height: 30, borderRadius: 8 }} />
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               ) : filtered.length === 0 ? (

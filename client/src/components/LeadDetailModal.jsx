@@ -587,9 +587,25 @@ const LeadDetailModal = ({
           {activeTab === 'c360' && (
             <>
               {loadingC360 ? (
-                <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
-                  <RotateCw className="animate-spin" size={32} style={{ margin: '0 auto 12px', color: 'var(--primary)' }} />
-                  <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700 }}>Loading Customer 360 timeline & metrics...</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  <div className="lead-stat-grid">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="lead-stat-card">
+                        <div className="skeleton" style={{ height: 10, width: '56%', marginBottom: 10 }} />
+                        <div className="skeleton" style={{ height: 24, width: '44%', marginBottom: 8 }} />
+                        <div className="skeleton" style={{ height: 10, width: '72%' }} />
+                      </div>
+                    ))}
+                  </div>
+                  {Array.from({ length: 2 }).map((_, i) => (
+                    <div key={i} style={{ padding: 14, borderRadius: 14, background: 'var(--bg-surface-2)', border: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                        <div className="skeleton" style={{ height: 14, width: '38%' }} />
+                        <div className="skeleton" style={{ height: 20, width: 78, borderRadius: 999 }} />
+                      </div>
+                      <div className="skeleton" style={{ height: 12, width: '84%' }} />
+                    </div>
+                  ))}
                 </div>
               ) : !c360Data ? (
                 <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
@@ -750,9 +766,17 @@ const LeadDetailModal = ({
           {activeTab === 'history' && (
             <>
               {loadingHistory ? (
-                <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
-                  <RotateCw className="animate-spin" size={32} style={{ margin: '0 auto 12px', color: 'var(--primary)' }} />
-                  <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700 }}>Fetching conversion history...</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} style={{ padding: 16, borderRadius: 14, background: 'var(--bg-surface-2)', border: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                        <div className="skeleton" style={{ height: 14, width: '44%' }} />
+                        <div className="skeleton" style={{ height: 22, width: 72, borderRadius: 999 }} />
+                      </div>
+                      <div className="skeleton" style={{ height: 12, width: '78%', marginBottom: 8 }} />
+                      <div className="skeleton" style={{ height: 11, width: '52%' }} />
+                    </div>
+                  ))}
                 </div>
               ) : historyData.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>

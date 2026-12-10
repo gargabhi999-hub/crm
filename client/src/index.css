@@ -4,8 +4,8 @@
    DESIGN TOKENS — Compact Inter Theme
    ============================================================ */
 :root {
-  --bg-base: #eef6ff; --bg-surface: #ffffff; --bg-surface-2: #f0f8ff;
-  --bg-surface-hover: #dbeafe; --bg-overlay: rgba(15,23,42,0.45);
+  --bg-base: #eef5ff; --bg-surface: #ffffff; --bg-surface-2: #f4f8ff;
+  --bg-surface-hover: #dbeafe; --bg-overlay: rgba(7,13,31,0.52);
   --primary: #2563eb; --primary-hover: #1d4ed8;
   --primary-light: rgba(37,99,235,0.10); --primary-glow: rgba(37,99,235,0.18);
   --violet: #7c3aed; --violet-light: rgba(124,58,237,0.10);
@@ -14,8 +14,8 @@
   --warning: #d97706; --warning-light: rgba(217,119,6,0.10);
   --cyan: #0891b2; --cyan-light: rgba(8,145,178,0.10);
   --text-primary: #0f172a; --text-secondary: #334155; --text-muted: #64748b;
-  --border: rgba(37,99,235,0.12); --border-accent: rgba(37,99,235,0.30);
-  --glass-bg: rgba(255,255,255,0.72); --glass-border: rgba(37,99,235,0.14);
+  --border: rgba(37,99,235,0.12); --border-accent: rgba(37,99,235,0.32);
+  --glass-bg: rgba(255,255,255,0.90); --glass-border: rgba(37,99,235,0.14);
   --shadow-sm: 0 1px 3px rgba(15,23,42,0.07);
   --shadow-md: 0 3px 14px rgba(15,23,42,0.09);
   --shadow-lg: 0 10px 30px rgba(15,23,42,0.12);
@@ -33,10 +33,10 @@
 /* ── Reset ── */
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
 html{scroll-behavior:smooth;font-size:93%;}
-body{font-family:var(--font);background:var(--bg-base);color:var(--text-primary);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;min-height:100vh;line-height:1.55;overflow-x:hidden;}
+body{font-family:var(--font);background:linear-gradient(180deg,#f5f9ff 0%,#eaf3ff 55%,#f2f7ff 100%);color:var(--text-primary);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;min-height:100vh;line-height:1.55;overflow-x:hidden;}
 
 /* ── Mesh background ── */
-body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 20% 10%,rgba(37,99,235,0.05) 0%,transparent 70%),radial-gradient(ellipse 60% 40% at 80% 90%,rgba(124,58,237,0.04) 0%,transparent 70%);pointer-events:none;z-index:0;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 15% 6%,rgba(56,189,248,0.13) 0%,transparent 65%),radial-gradient(ellipse 65% 45% at 88% 92%,rgba(37,99,235,0.09) 0%,transparent 65%);pointer-events:none;z-index:0;}
 
 /* ── Scrollbar ── */
 ::-webkit-scrollbar{width:4px;height:4px;}
@@ -170,7 +170,7 @@ select.input-field{cursor:pointer;}
    ============================================================ */
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
 @keyframes modalIn{from{opacity:0;transform:scale(0.96) translateY(8px);}to{opacity:1;transform:none;}}
-@keyframes shimmer{from{background-position:-500px 0;}to{background-position:500px 0;}}
+@keyframes shimmer{from{background-position:-200% 0;}to{background-position:200% 0;}}
 @keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(37,99,235,0.28);}70%{box-shadow:0 0 0 8px rgba(37,99,235,0);}100%{box-shadow:0 0 0 0 rgba(37,99,235,0);}}
 @keyframes spin{to{transform:rotate(360deg);}}
 @keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-4px);}}
@@ -189,7 +189,7 @@ select.input-field{cursor:pointer;}
 /* ============================================================
    SKELETON LOADER
    ============================================================ */
-.skeleton{background:linear-gradient(90deg,rgba(37,99,235,0.06) 25%,rgba(37,99,235,0.11) 50%,rgba(37,99,235,0.06) 75%);background-size:500px 100%;animation:shimmer 1.5s infinite;border-radius:var(--r-md);}
+.skeleton{background:linear-gradient(90deg,rgba(37,99,235,0.08) 25%,rgba(56,189,248,0.20) 50%,rgba(37,99,235,0.08) 75%);background-size:200% 100%;animation:shimmer 1.45s ease-in-out infinite;border-radius:var(--r-md);}
 
 /* ============================================================
    PAGE STRUCTURE

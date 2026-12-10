@@ -96,11 +96,12 @@ const Layout = () => {
               className="topbar-role-chip"
               style={{
                 background: (role === 'admin' || role === 'superadmin')
-                  ? 'rgba(245,158,11,0.12)'
+                  ? 'rgba(251, 191, 36, 0.18)'
                   : role === 'tl'
-                  ? 'var(--primary-light)'
-                  : 'var(--success-light)',
-                color: (role === 'admin' || role === 'superadmin') ? '#f59e0b' : role === 'tl' ? 'var(--primary)' : 'var(--success)',
+                  ? 'rgba(56, 189, 248, 0.20)'
+                  : 'rgba(16, 185, 129, 0.20)',
+                color: (role === 'admin' || role === 'superadmin') ? '#fde68a' : role === 'tl' ? '#bae6fd' : '#6ee7b7',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
               }}
             >
               {role === 'superadmin' ? 'Super Admin' : role === 'admin' ? 'Admin' : role === 'tl' ? 'Team Lead' : 'Agent'}
@@ -139,7 +140,7 @@ const Layout = () => {
         .layout-root {
           display: flex;
           min-height: 100vh;
-          background: var(--bg-base);
+          background: linear-gradient(180deg, #f5f9ff 0%, #eaf3ff 55%, #f2f7ff 100%);
         }
 
         /* Main area */
@@ -160,13 +161,12 @@ const Layout = () => {
           }
         }
 
-        /* ── Top Bar ── */
+        /* ── Top Bar (Nexus Lockscreen Blue Theme) ── */
         .topbar {
           height: var(--header-height);
-          background: rgba(255,255,255,0.8);
-          backdrop-filter: blur(24px) saturate(200%);
-          -webkit-backdrop-filter: blur(24px) saturate(200%);
-          border-bottom: 1px solid var(--border);
+          background: linear-gradient(90deg, #070d1f 0%, #0b224f 45%, #0c4d78 82%, #1e3a8a 100%);
+          border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+          box-shadow: 0 4px 20px rgba(7, 13, 31, 0.16);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -179,8 +179,9 @@ const Layout = () => {
         .topbar-left  { display: flex; align-items: center; gap: clamp(8px, 3vw, 14px); }
         .topbar-right { display: flex; align-items: center; gap: clamp(8px, 2.5vw, 12px); }
 
-        .topbar-hamburger { display: none; }
-        .hamburger-icon-responsive { width: 22px; height: 22px; }
+        .topbar-hamburger { display: none; color: #e0f2fe !important; }
+        .topbar-hamburger:hover { background: rgba(255, 255, 255, 0.12) !important; color: #ffffff !important; }
+        .hamburger-icon-responsive { width: 22px; height: 22px; color: #e0f2fe; }
         @media (max-width: 1024px) {
           .topbar-hamburger { display: flex; }
         }
@@ -210,9 +211,10 @@ const Layout = () => {
 
         .topbar-page-title {
           font-size: 1rem;
-          font-weight: 700;
-          color: var(--text-primary);
+          font-weight: 800;
+          color: #ffffff;
           margin: 0;
+          letter-spacing: -0.01em;
         }
 
         /* Live pill */
@@ -222,16 +224,16 @@ const Layout = () => {
           gap: 6px;
           padding: 4px 10px;
           border-radius: var(--r-full);
-          background: rgba(5,150,105,0.10);
-          color: var(--success);
+          background: rgba(16, 185, 129, 0.18);
+          color: #6ee7b7;
           font-size: 0.72rem;
           font-weight: 700;
-          border: 1px solid rgba(5,150,105,0.18);
+          border: 1px solid rgba(52, 211, 153, 0.32);
         }
         .live-dot {
           width: 7px; height: 7px;
           border-radius: 50%;
-          background: var(--success);
+          background: #34d399;
           animation: pulseRing 2s infinite;
         }
 

@@ -15,6 +15,7 @@ const Upload = () => {
   const [batchName,      setBatchName]      = useState('');
   const [file,           setFile]           = useState(null);
   const [isUploading,    setIsUploading]    = useState(false);
+  const [loading,        setLoading]        = useState(true);
   const [isDragging,     setIsDragging]     = useState(false);
   const [isLeadUpload,   setIsLeadUpload]   = useState(false);
   const [handoverBatch,  setHandoverBatch]  = useState(null);
@@ -43,6 +44,8 @@ const Upload = () => {
       }
     } catch (err) {
       console.error('Fetch data failed', err);
+    } finally {
+      setLoading(false);
     }
   }, [user, selectedAdmin]);
 
@@ -360,7 +363,30 @@ const Upload = () => {
                 </tr>
               </thead>
               <tbody>
-                {batches.length === 0 ? (
+                {loading && batches.length === 0 ? (
+                  Array.from({ length: 5 }).map((_, rIdx) => (
+                    <tr key={rIdx}>
+                      {user?.role === 'admin' && (
+                        <td><div className="skeleton" style={{ width: 16, height: 16, borderRadius: 4 }} /></td>
+                      )}
+                      <td>
+                        <div className="skeleton" style={{ height: 14, width: 148, marginBottom: 6 }} />
+                        <div className="skeleton" style={{ height: 10, width: 112 }} />
+                      </td>
+                      <td><div className="skeleton" style={{ height: 22, width: 78, borderRadius: 999 }} /></td>
+                      <td><div className="skeleton" style={{ height: 14, width: 44 }} /></td>
+                      <td>
+                        <div className="skeleton" style={{ height: 13, width: 82, marginBottom: 5 }} />
+                        <div className="skeleton" style={{ height: 10, width: 64 }} />
+                      </td>
+                      {['admin', 'tl'].includes(user?.role) && (
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="skeleton" style={{ width: 32, height: 32, borderRadius: 8, marginLeft: 'auto' }} />
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                ) : batches.length === 0 ? (
                   <tr><td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No uploads yet</td></tr>
                 ) : batches.map(b => (
                   <tr key={b._id} className={selectedBatchIds.includes(b._id) ? 'selected-row' : ''}>

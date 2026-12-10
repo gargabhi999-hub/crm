@@ -443,8 +443,8 @@ const StaffShell = () => {
   const bottomPadding = Math.max(insets.bottom, 10);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }} edges={['top']} onTouchStart={recordActivity}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#070d1f' }} edges={['top']} onTouchStart={recordActivity}>
+      <StatusBar style="light" />
       <AppTopBar
         title={activeTitle}
         unreadCount={notifications.length}

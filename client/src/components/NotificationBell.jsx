@@ -212,9 +212,9 @@ const NotificationBell = () => {
       <button
         className="btn btn-ghost btn-icon bell-btn-responsive"
         onClick={() => setIsOpen(!isOpen)}
-        style={{ position: 'relative' }}
+        style={{ position: 'relative', background: 'rgba(255, 255, 255, 0.10)', border: '1px solid rgba(103, 232, 249, 0.22)' }}
       >
-        <Bell className="bell-icon-responsive" style={{ color: unreadCount > 0 ? 'var(--primary)' : 'var(--text-muted)' }} />
+        <Bell className="bell-icon-responsive" style={{ color: unreadCount > 0 ? '#22d3ee' : '#e2e8f0' }} />
         {unreadCount > 0 && (
           <span className="bell-badge-responsive">
             {unreadCount}

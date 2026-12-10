@@ -180,7 +180,12 @@ export const AppTopBar = ({
   onPressMenu,
 }) => {
   return (
-    <View style={styles.topBar}>
+    <LinearGradient
+      colors={['#070d1f', '#0b224f', '#0c4d78']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 0 }}
+      style={styles.topBar}
+    >
       <View style={styles.topBarLeft}>
         {onPressMenu && (
           <TouchableOpacity
@@ -188,7 +193,7 @@ export const AppTopBar = ({
             style={styles.menuBtn}
             accessibilityLabel="Open navigation menu"
           >
-            <Menu size={20} color={COLORS.textPrimary} strokeWidth={2.3} />
+            <Menu size={20} color="#e0f2fe" strokeWidth={2.3} />
           </TouchableOpacity>
         )}
         <View style={styles.breadcrumbWrap}>
@@ -202,7 +207,7 @@ export const AppTopBar = ({
       <View style={styles.topBarActions}>
         {onPressBell && (
           <TouchableOpacity onPress={onPressBell} style={styles.iconBtn} accessibilityLabel="Notifications">
-            <Bell size={19} color={COLORS.textSecondary} />
+            <Bell size={19} color={unreadCount > 0 ? '#22d3ee' : '#e2e8f0'} />
             {unreadCount > 0 && (
               <View style={styles.bellBadge}>
                 <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -211,7 +216,7 @@ export const AppTopBar = ({
           </TouchableOpacity>
         )}
       </View>
-    </View>
+    </LinearGradient>
   );
 };
 
@@ -313,9 +318,8 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   topBar: {
-    backgroundColor: 'rgba(255,255,255,0.97)',
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: 'rgba(56, 189, 248, 0.22)',
     paddingHorizontal: 14,
     paddingVertical: 10,
     flexDirection: 'row',
@@ -334,9 +338,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 11,
-    backgroundColor: COLORS.surfaceMuted,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderWidth: 1,
-    borderColor: COLORS.borderSlate,
+    borderColor: 'rgba(103, 232, 249, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -349,13 +353,13 @@ const styles = StyleSheet.create({
   topBarPrefix: {
     fontSize: 16,
     fontWeight: '800',
-    color: COLORS.primary,
+    color: '#22d3ee',
   },
   topBarTitle: {
     flexShrink: 1,
     fontSize: 16.5,
     fontWeight: '900',
-    color: COLORS.textPrimary,
+    color: '#ffffff',
   },
   topBarActions: {
     flexDirection: 'row',
@@ -366,9 +370,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 11,
-    backgroundColor: COLORS.surfaceMuted,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderWidth: 1,
-    borderColor: COLORS.borderSlate,
+    borderColor: 'rgba(103, 232, 249, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -395,7 +399,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 15,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: COLORS.border,
     marginBottom: 10,
   },
   skelStatCard: {
@@ -404,7 +408,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: COLORS.border,
   },
   skelRowBetween: {
     flexDirection: 'row',
@@ -462,7 +466,7 @@ export const SkeletonBox = ({
   width = '100%',
   height = 14,
   borderRadius = 8,
-  color = '#e2e8f0',
+  color = '#dbeafe',
   style,
 }) => {
   const sharedPulse = useContext(SkeletonPulseContext);
@@ -490,11 +494,13 @@ export const SkeletonStatGrid = ({ count = 4, style }) => {
       {items.map((_, idx) => (
         <View key={idx} style={styles.skelStatCard}>
           <View style={styles.skelRowBetween}>
-            <SkeletonBox width="58%" height={11} borderRadius={6} />
-            <SkeletonBox width={30} height={30} borderRadius={10} color="#eef2ff" />
+            <View style={{ flex: 1, gap: 8 }}>
+              <SkeletonBox width="64%" height={10} borderRadius={5} color="#dbeafe" />
+              <SkeletonBox width="48%" height={20} borderRadius={7} color="#bfdbfe" />
+              <SkeletonBox width="72%" height={10} borderRadius={5} color="#eff6ff" />
+            </View>
+            <SkeletonBox width={38} height={38} borderRadius={12} color="#e0ecff" />
           </View>
-          <SkeletonBox width="45%" height={22} borderRadius={8} style={{ marginTop: 10 }} />
-          <SkeletonBox width="65%" height={10} borderRadius={6} style={{ marginTop: 8 }} />
         </View>
       ))}
     </SkeletonContainer>
@@ -534,41 +540,41 @@ export const SkeletonCardList = ({ count = 5, compact = false, style }) => {
 
 export const SkeletonDashboard = () => (
   <SkeletonContainer style={{ padding: 14, paddingBottom: 32 }}>
-    <View style={[styles.skelCard, { backgroundColor: '#1e293b', borderColor: '#334155', padding: 18 }]}>
+    <View style={[styles.skelCard, { backgroundColor: '#0b224f', borderColor: 'rgba(56, 189, 248, 0.25)', padding: 18 }]}>
       <View style={styles.skelRowBetween}>
         <View style={{ flex: 1, gap: 8 }}>
-          <SkeletonBox width="45%" height={11} borderRadius={6} color="#475569" />
-          <SkeletonBox width="68%" height={20} borderRadius={8} color="#64748b" />
-          <SkeletonBox width="52%" height={12} borderRadius={6} color="#475569" />
+          <SkeletonBox width="45%" height={11} borderRadius={6} color="rgba(56, 189, 248, 0.28)" />
+          <SkeletonBox width="68%" height={20} borderRadius={8} color="rgba(224, 242, 254, 0.35)" />
+          <SkeletonBox width="52%" height={12} borderRadius={6} color="rgba(186, 230, 253, 0.25)" />
         </View>
-        <SkeletonBox width={58} height={28} borderRadius={14} color="#334155" />
+        <SkeletonBox width={58} height={28} borderRadius={14} color="rgba(56, 189, 248, 0.24)" />
       </View>
     </View>
 
     <View style={styles.skelCard}>
-      <SkeletonBox width="40%" height={13} borderRadius={6} style={{ marginBottom: 12 }} />
+      <SkeletonBox width="40%" height={13} borderRadius={6} style={{ marginBottom: 12 }} color="#dbeafe" />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <SkeletonBox width={72} height={30} borderRadius={12} color="#eef2ff" />
-        <SkeletonBox width={72} height={30} borderRadius={12} color="#f1f5f9" />
-        <SkeletonBox width={84} height={30} borderRadius={12} color="#f1f5f9" />
+        <SkeletonBox width={72} height={30} borderRadius={12} color="#dbeafe" />
+        <SkeletonBox width={72} height={30} borderRadius={12} color="#eff6ff" />
+        <SkeletonBox width={84} height={30} borderRadius={12} color="#eff6ff" />
       </View>
     </View>
 
-    <SkeletonBox width="38%" height={13} borderRadius={6} style={{ marginBottom: 10, marginTop: 4 }} />
+    <SkeletonBox width="38%" height={13} borderRadius={6} style={{ marginBottom: 10, marginTop: 4 }} color="#bfdbfe" />
     <SkeletonStatGrid count={4} style={{ marginBottom: 14 }} />
 
-    <SkeletonBox width="44%" height={13} borderRadius={6} style={{ marginBottom: 10 }} />
+    <SkeletonBox width="44%" height={13} borderRadius={6} style={{ marginBottom: 10 }} color="#bfdbfe" />
     <SkeletonStatGrid count={4} style={{ marginBottom: 14 }} />
 
     <View style={styles.skelCard}>
-      <SkeletonBox width="50%" height={14} borderRadius={7} style={{ marginBottom: 14 }} />
+      <SkeletonBox width="50%" height={14} borderRadius={7} style={{ marginBottom: 14 }} color="#dbeafe" />
       {[0, 1, 2].map((i) => (
         <View key={i} style={{ marginBottom: 12 }}>
           <View style={[styles.skelRowBetween, { marginBottom: 6 }]}>
-            <SkeletonBox width="34%" height={11} borderRadius={6} />
-            <SkeletonBox width="18%" height={11} borderRadius={6} />
+            <SkeletonBox width="34%" height={11} borderRadius={6} color="#dbeafe" />
+            <SkeletonBox width="18%" height={11} borderRadius={6} color="#e0ecff" />
           </View>
-          <SkeletonBox width="100%" height={9} borderRadius={5} color="#f1f5f9" />
+          <SkeletonBox width="100%" height={9} borderRadius={5} color="#eff6ff" />
         </View>
       ))}
     </View>
@@ -633,13 +639,13 @@ export const SkeletonCustomer360 = () => (
 
 export const SkeletonProfile = () => (
   <SkeletonContainer style={{ padding: 14, paddingBottom: 32 }}>
-    <View style={[styles.skelCard, { backgroundColor: '#1e293b', borderColor: '#334155', padding: 18 }]}>
+    <View style={[styles.skelCard, { padding: 18 }]}>
       <View style={styles.skelRow}>
-        <SkeletonBox width={64} height={64} borderRadius={20} color="#475569" />
+        <SkeletonBox width={64} height={64} borderRadius={20} color="#dbeafe" />
         <View style={{ flex: 1, gap: 8 }}>
-          <SkeletonBox width="58%" height={18} borderRadius={8} color="#64748b" />
-          <SkeletonBox width="40%" height={12} borderRadius={6} color="#475569" />
-          <SkeletonBox width="48%" height={11} borderRadius={6} color="#334155" />
+          <SkeletonBox width="58%" height={18} borderRadius={8} color="#bfdbfe" />
+          <SkeletonBox width="40%" height={12} borderRadius={6} color="#dbeafe" />
+          <SkeletonBox width="48%" height={11} borderRadius={6} color="#eff6ff" />
         </View>
       </View>
     </View>
@@ -647,18 +653,18 @@ export const SkeletonProfile = () => (
     <SkeletonStatGrid count={4} style={{ marginBottom: 12 }} />
 
     <View style={styles.skelCard}>
-      <SkeletonBox width="46%" height={14} borderRadius={7} style={{ marginBottom: 14 }} />
+      <SkeletonBox width="46%" height={14} borderRadius={7} style={{ marginBottom: 14 }} color="#dbeafe" />
       <View style={[styles.skelRowBetween, { alignItems: 'flex-end', height: 96, paddingTop: 12 }]}>
         {[46, 72, 54, 88, 66, 92, 60].map((h, i) => (
-          <SkeletonBox key={i} width={22} height={h} borderRadius={6} color="#eef2ff" />
+          <SkeletonBox key={i} width={22} height={h} borderRadius={6} color="#dbeafe" />
         ))}
       </View>
     </View>
 
     <View style={styles.skelCard}>
-      <SkeletonBox width="52%" height={14} borderRadius={7} style={{ marginBottom: 12 }} />
-      <SkeletonBox width="100%" height={44} borderRadius={12} color="#f1f5f9" />
-      <SkeletonBox width="100%" height={44} borderRadius={12} color="#f1f5f9" style={{ marginTop: 8 }} />
+      <SkeletonBox width="52%" height={14} borderRadius={7} style={{ marginBottom: 12 }} color="#dbeafe" />
+      <SkeletonBox width="100%" height={44} borderRadius={12} color="#eff6ff" />
+      <SkeletonBox width="100%" height={44} borderRadius={12} color="#eff6ff" style={{ marginTop: 8 }} />
     </View>
   </SkeletonContainer>
 );

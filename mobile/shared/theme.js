@@ -1,7 +1,7 @@
 export const COLORS = {
-  bgBase: '#eef6ff',
+  bgBase: '#eef5ff',
   surface: '#ffffff',
-  surface2: '#f0f8ff',
+  surface2: '#f4f8ff',
   surfaceMuted: '#f8fafc',
   primary: '#2563eb',
   primaryDark: '#1d4ed8',

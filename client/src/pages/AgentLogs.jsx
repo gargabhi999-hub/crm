@@ -209,7 +209,29 @@ const AgentLogs = () => {
 
       {/* KPI Stats Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
-        {[
+        {loading ? (
+          Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="glass-panel"
+              style={{
+                padding: '20px 22px',
+                borderRadius: 16,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="skeleton" style={{ height: 10, width: '58%', borderRadius: 5, marginBottom: 10 }} />
+                <div className="skeleton" style={{ height: 26, width: '44%', borderRadius: 7, marginBottom: 8 }} />
+                <div className="skeleton" style={{ height: 10, width: '74%', borderRadius: 5 }} />
+              </div>
+              <div className="skeleton" style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0 }} />
+            </div>
+          ))
+        ) : [
           {
             title: 'Active Agents',
             value: activeSessions,
@@ -414,9 +436,50 @@ const AgentLogs = () => {
       {/* Logs Table Panel */}
       <div className="glass-panel" style={{ overflow: 'hidden', borderRadius: 16, border: '1px solid var(--border)' }}>
         {loading ? (
-          <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>
-            <RefreshCw size={24} style={{ animation: 'spin 1.4s linear infinite', marginBottom: 12, color: 'var(--primary)' }} />
-            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Polling live shift logs...</div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ background: 'rgba(248,250,252,0.6)', borderBottom: '1px solid var(--border)' }}>
+                  {['Agent Details', 'Date', 'Session Times', 'Gross Login', 'Lunch Break (30m)', 'Bio Break (10m)', 'Tea Break (15m)', 'Net Work Time', 'Status'].map(h => (
+                    <th key={h} style={{
+                      padding: '14px 20px',
+                      textAlign: 'left',
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 6 }).map((_, rIdx) => (
+                  <tr key={rIdx} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '14px 20px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div className="skeleton" style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0 }} />
+                        <div>
+                          <div className="skeleton" style={{ height: 13, width: 92, marginBottom: 5 }} />
+                          <div className="skeleton" style={{ height: 10, width: 64 }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 106 }} /></td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 58 }} /></td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 48 }} /></td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 48 }} /></td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 48 }} /></td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 14, width: 62 }} /></td>
+                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 22, width: 72, borderRadius: 999 }} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : filteredLogs.length === 0 ? (
           <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>

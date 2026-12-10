@@ -17,17 +17,21 @@ import BreakTimerOverlay from '../components/BreakTimerOverlay';
    SKELETON LOADER
 ───────────────────────────────────────── */
 const SkeletonCard = () => (
-  <div style={{
-    background: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.8)',
-    borderRadius: 20, padding: 22, overflow: 'hidden',
-    boxShadow: '0 10px 30px -12px rgba(0,0,0,0.06)'
-  }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-      <div style={{ width: 54, height: 54, borderRadius: 18, background: 'linear-gradient(90deg,#f0f4ff 25%,#e0e8ff 50%,#f0f4ff 75%)', backgroundSize: '300% 100%', animation: 'shimmer 1.4s infinite' }} />
-      <div style={{ flex: 1 }}>
-        <div style={{ height: 10, width: '55%', background: 'linear-gradient(90deg,#f0f4ff 25%,#e0e8ff 50%,#f0f4ff 75%)', backgroundSize: '300% 100%', animation: 'shimmer 1.4s infinite', borderRadius: 6, marginBottom: 10 }} />
-        <div style={{ height: 28, width: '40%', background: 'linear-gradient(90deg,#f0f4ff 25%,#e0e8ff 50%,#f0f4ff 75%)', backgroundSize: '300% 100%', animation: 'shimmer 1.4s infinite', borderRadius: 6, marginBottom: 8 }} />
-        <div style={{ height: 9, width: '70%', background: 'linear-gradient(90deg,#f0f4ff 25%,#e0e8ff 50%,#f0f4ff 75%)', backgroundSize: '300% 100%', animation: 'shimmer 1.4s infinite', borderRadius: 6 }} />
+  <div className="stat-card-premium" style={{ minWidth: 0 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 1.5vw, 14px)' }}>
+      <div
+        className="skeleton"
+        style={{
+          width: 'clamp(38px, 4vw, 48px)',
+          height: 'clamp(38px, 4vw, 48px)',
+          borderRadius: 'var(--r-md)',
+          flexShrink: 0,
+        }}
+      />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="skeleton" style={{ height: 10, width: '62%', borderRadius: 5, marginBottom: 8 }} />
+        <div className="skeleton" style={{ height: 26, width: '48%', borderRadius: 7, marginBottom: 6 }} />
+        <div className="skeleton" style={{ height: 10, width: '72%', borderRadius: 5 }} />
       </div>
     </div>
   </div>
@@ -516,9 +520,95 @@ const Dashboard = () => {
 
       {/* ── PRIMARY KPI SECTION ── */}
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 16, marginBottom: 24 }}>
-          {Array.from({ length: 9 }).map((_, i) => <SkeletonCard key={i} />)}
-        </div>
+        <>
+          {user?.role !== 'agent' && (
+            <div className="glass-panel" style={{ padding: '24px', borderRadius: 20, marginBottom: 24, background: 'rgba(255, 255, 255, 0.72)', border: '1px solid rgba(255, 255, 255, 0.85)', boxShadow: '0 8px 30px -10px rgba(0,0,0,0.07)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div className="skeleton" style={{ width: 28, height: 28, borderRadius: 8 }} />
+                  <div className="skeleton" style={{ width: 160, height: 16, borderRadius: 6 }} />
+                </div>
+                <div className="skeleton" style={{ width: 74, height: 22, borderRadius: 999 }} />
+              </div>
+              <div style={{ height: 260, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: 14, padding: '18px 16px 8px' }}>
+                {[48, 76, 62, 90, 54, 82, 68].map((h, idx) => (
+                  <div key={idx} className="skeleton" style={{ width: 32, height: `${h}%`, borderRadius: '6px 6px 0 0' }} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          <SectionLabel icon={Zap} label="Overview & Operations" accent="var(--primary)" />
+          <div className="grid-stats" style={{ marginBottom: 24 }}>
+            {Array.from({ length: user?.role === 'superadmin' ? 4 : 3 }).map((_, i) => <SkeletonCard key={`ov-${i}`} />)}
+          </div>
+
+          <SectionLabel icon={TrendingUp} label="Leads & Revenue" accent="#0ea5e9" />
+          <div className="grid-stats" style={{ marginBottom: 24 }}>
+            {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={`rev-${i}`} />)}
+          </div>
+
+          <SectionLabel icon={Calendar} label="Active Follow-Ups" accent="var(--violet)" />
+          <div className="grid-stats" style={{ marginBottom: 24 }}>
+            {Array.from({ length: 2 }).map((_, i) => <SkeletonCard key={`act-${i}`} />)}
+          </div>
+
+          <SectionLabel icon={AlertCircle} label="Unresolved Contacts" accent="var(--danger)" />
+          <div className="grid-stats" style={{ marginBottom: 24 }}>
+            {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={`neg-${i}`} />)}
+          </div>
+
+          {user?.role !== 'agent' && (
+            <div className="glass-panel" style={{ overflow: 'hidden' }}>
+              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(37,99,235,0.03)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div className="skeleton" style={{ width: 32, height: 32, borderRadius: 8 }} />
+                  <div className="skeleton" style={{ width: 145, height: 15, borderRadius: 6 }} />
+                </div>
+                <div className="skeleton" style={{ width: 76, height: 22, borderRadius: 999 }} />
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ background: 'rgba(248,251,255,0.4)' }}>
+                      {['Agent', (user?.role === 'admin' || user?.role === 'superadmin') && 'Team Lead', 'Total', 'Pending', 'Disposed', 'Total Leads', 'Converted', 'Revenue', 'Appts', 'Progress'].filter(Boolean).map(h => (
+                        <th key={h} style={{ padding: '13px 20px', textAlign: 'left', fontSize: '0.7rem', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.08em', whiteSpace: 'nowrap', borderBottom: '1px solid rgba(37,99,235,0.06)' }}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: 4 }).map((_, rIdx) => (
+                      <tr key={rIdx} style={{ borderBottom: '1px solid rgba(37,99,235,0.05)' }}>
+                        <td style={{ padding: '14px 20px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div className="skeleton" style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0 }} />
+                            <div style={{ flex: 1 }}>
+                              <div className="skeleton" style={{ height: 13, width: 96, marginBottom: 6 }} />
+                              <div className="skeleton" style={{ height: 10, width: 48 }} />
+                            </div>
+                          </div>
+                        </td>
+                        {(user?.role === 'admin' || user?.role === 'superadmin') && (
+                          <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 22, width: 72, borderRadius: 999 }} /></td>
+                        )}
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 14, width: 34 }} /></td>
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 22, width: 42, borderRadius: 999 }} /></td>
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 14, width: 36 }} /></td>
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 22, width: 40, borderRadius: 999 }} /></td>
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 22, width: 36, borderRadius: 999 }} /></td>
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 14, width: 64 }} /></td>
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 22, width: 34, borderRadius: 999 }} /></td>
+                        <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 8, width: 88, borderRadius: 999 }} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
       ) : (
         <>
           <SectionLabel icon={Zap} label="Overview & Operations" accent="var(--primary)" />

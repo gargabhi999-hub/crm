@@ -219,12 +219,19 @@ const MyAppointments = () => {
 
       {loading ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="glass-panel" style={{ display: 'flex', overflow: 'hidden', borderRadius: 'var(--r-lg)' }}>
-              <div className="skeleton" style={{ width: 110, flexShrink: 0, borderRadius: 0 }} />
-              <div style={{ flex: 1, padding: 'var(--card-p)' }}>
-                <div className="skeleton" style={{ height: 16, width: '40%', marginBottom: 12 }} />
-                <div className="skeleton" style={{ height: 12, width: '60%' }} />
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="glass-panel appt-card">
+              <div className="skeleton appt-date-col" style={{ minHeight: 112, borderRadius: 0 }} />
+              <div className="appt-content">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="skeleton" style={{ height: 17, width: '36%', marginBottom: 12 }} />
+                  <div style={{ display: 'flex', gap: 14, marginBottom: 12 }}>
+                    <div className="skeleton" style={{ height: 12, width: 110 }} />
+                    <div className="skeleton" style={{ height: 12, width: 96 }} />
+                  </div>
+                  <div className="skeleton" style={{ height: 20, width: 132, borderRadius: 999 }} />
+                </div>
+                <div className="skeleton" style={{ height: 40, width: 130, borderRadius: 'var(--r-md)', flexShrink: 0 }} />
               </div>
             </div>
           ))}

@@ -103,14 +103,23 @@ const HungUp = () => {
       {/* Contact list */}
       {loading ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="glass-panel" style={{ padding: 'var(--card-p)' }}>
-              <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-                <div className="skeleton" style={{ width: 64, height: 64, borderRadius: 'var(--r-md)', flexShrink: 0 }} />
-                <div style={{ flex: 1 }}>
-                  <div className="skeleton" style={{ height: 16, width: '40%', marginBottom: 10 }} />
-                  <div className="skeleton" style={{ height: 12, width: '60%' }} />
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="glass-panel contact-list-item" style={{ padding: 'var(--card-p)', borderLeft: '4px solid rgba(37, 99, 235, 0.25)' }}>
+              <div style={{ display: 'flex', gap: 18, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 18, alignItems: 'center', flex: 1, minWidth: 220 }}>
+                  <div className="skeleton" style={{ width: 56, height: 56, borderRadius: 'var(--r-md)', flexShrink: 0 }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                      <div className="skeleton" style={{ height: 16, width: '38%' }} />
+                      <div className="skeleton" style={{ height: 18, width: 78, borderRadius: 999 }} />
+                    </div>
+                    <div style={{ display: 'flex', gap: 14 }}>
+                      <div className="skeleton" style={{ height: 12, width: 108 }} />
+                      <div className="skeleton" style={{ height: 12, width: 88 }} />
+                    </div>
+                  </div>
                 </div>
+                <div className="skeleton" style={{ height: 36, width: 118, borderRadius: 'var(--r-md)', flexShrink: 0 }} />
               </div>
             </div>
           ))}

@@ -1448,7 +1448,67 @@ const MyLeads = () => {
 
       {/* ── EXCEL SPREADSHEET TABLE ── */}
       {loading && rawLeads.length === 0 ? (
-        <div className="skeleton" style={{ height: 260 }} />
+        <div className="excel-spreadsheet-window">
+          <div className="excel-sheet-toolbar">
+            <div className="excel-sheet-toolbar-header">
+              <div className="excel-sheet-toolbar-left">
+                <div className="skeleton" style={{ height: 28, width: 118, borderRadius: 8 }} />
+              </div>
+              <div className="excel-toolbar-stats">
+                <div className="skeleton" style={{ height: 24, width: 82, borderRadius: 999 }} />
+                <div className="skeleton" style={{ height: 24, width: 110, borderRadius: 999 }} />
+              </div>
+            </div>
+            <div className="excel-pagination-toolbar">
+              <div className="skeleton" style={{ height: 24, width: 160, borderRadius: 6 }} />
+            </div>
+          </div>
+          <div className="excel-table-container">
+            <table className="excel-grid-table">
+              <thead>
+                <tr>
+                  <th className="sticky-col-index">#</th>
+                  <th className="sticky-col-name">Contact / Name</th>
+                  <th>Phone</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Amount</th>
+                  <th>Charity / UTR</th>
+                  <th>Lead Date</th>
+                  <th>Remarks</th>
+                  <th className="excel-actions-header" style={{ textAlign: 'center' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 8 }).map((_, rIdx) => (
+                  <tr key={rIdx} className="excel-row">
+                    <td className="sticky-col-index"><div className="skeleton" style={{ height: 13, width: 22, margin: '0 auto' }} /></td>
+                    <td className="sticky-col-name">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div className="skeleton" style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0 }} />
+                        <div style={{ flex: 1 }}>
+                          <div className="skeleton" style={{ height: 13, width: 118, marginBottom: 5 }} />
+                          <div className="skeleton" style={{ height: 10, width: 82 }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td><div className="skeleton" style={{ height: 13, width: 96 }} /></td>
+                    <td><div className="skeleton" style={{ height: 24, width: 110, borderRadius: 6 }} /></td>
+                    <td style={{ textAlign: 'right' }}><div className="skeleton" style={{ height: 22, width: 68, borderRadius: 999, marginLeft: 'auto' }} /></td>
+                    <td><div className="skeleton" style={{ height: 20, width: 92, borderRadius: 6 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 130 }} /></td>
+                    <td className="excel-actions-cell">
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
+                        <div className="skeleton" style={{ width: 28, height: 28, borderRadius: 6 }} />
+                        <div className="skeleton" style={{ width: 28, height: 28, borderRadius: 6 }} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="glass-panel" style={{ padding: '80px 40px', textAlign: 'center' }}>
           <Star size={64} style={{ opacity: 0.08, margin: '0 auto 20px', display: 'block' }} />
@@ -2002,7 +2062,18 @@ const MyLeads = () => {
 
             <div className="status-modal-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
               {historyLoading ? (
-                <div style={{ padding: '40px', textAlign: 'center' }}><RotateCw className="animate-spin" size={32} /></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <div key={idx} style={{ padding: 16, borderRadius: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                        <div className="skeleton" style={{ height: 14, width: '42%' }} />
+                        <div className="skeleton" style={{ height: 22, width: 74, borderRadius: 999 }} />
+                      </div>
+                      <div className="skeleton" style={{ height: 11, width: '76%', marginBottom: 8 }} />
+                      <div className="skeleton" style={{ height: 11, width: '54%' }} />
+                    </div>
+                  ))}
+                </div>
               ) : historyData.length === 0 ? (
                 <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>No historical records found.</div>
               ) : (

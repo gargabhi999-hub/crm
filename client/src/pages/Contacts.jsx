@@ -395,7 +395,29 @@ const Contacts = ({ filterType }) => {
 
       <div className="grid-cards">
         {loading ? (
-          <div className="skeleton" style={{ height: 200 }} />
+          Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="glass-panel contact-card" style={{ padding: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12, gap: 10 }}>
+                <div style={{ flex: 1 }}>
+                  <div className="skeleton" style={{ height: 15, width: '62%', marginBottom: 8 }} />
+                  <div className="skeleton" style={{ height: 12, width: '46%' }} />
+                </div>
+                <div className="skeleton" style={{ height: 22, width: 68, borderRadius: 999, flexShrink: 0 }} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, padding: 12, background: 'var(--bg-surface-2)', borderRadius: 'var(--r-md)' }}>
+                {[0, 1, 2, 3].map(f => (
+                  <div key={f}>
+                    <div className="skeleton" style={{ height: 9, width: '48%', marginBottom: 5 }} />
+                    <div className="skeleton" style={{ height: 12, width: '78%' }} />
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                <div className="skeleton" style={{ height: 12, width: '54%' }} />
+                <div className="skeleton" style={{ height: 28, width: 72, borderRadius: 8 }} />
+              </div>
+            </div>
+          ))
         ) : error ? (
           <div className="glass-panel" style={{ padding: '60px 40px', textAlign: 'center', gridColumn: '1 / -1', border: '1px solid #fee2e2' }}>
             <X size={40} style={{ color: '#ef4444', marginBottom: 16 }} />

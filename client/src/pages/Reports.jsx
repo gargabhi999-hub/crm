@@ -506,7 +506,20 @@ const Reports = () => {
       </div>
 
       {/* ──────────────── KPI Metric Cards ──────────────── */}
-      {!loading && stats && (
+      {loading ? (
+        <div className="grid-stats" style={{ marginBottom: 20 }}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="glass-panel" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="skeleton" style={{ height: 10, width: '58%', borderRadius: 5 }} />
+                <div className="skeleton" style={{ width: 28, height: 28, borderRadius: 8 }} />
+              </div>
+              <div className="skeleton" style={{ height: 26, width: '48%', borderRadius: 7 }} />
+              <div className="skeleton" style={{ height: 10, width: '66%', borderRadius: 5 }} />
+            </div>
+          ))}
+        </div>
+      ) : stats && (
         <div className="grid-stats" style={{ marginBottom: 20 }}>
           <div className="glass-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 4, borderTop: '4px solid var(--primary)' }}>
             <span style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -564,12 +577,32 @@ const Reports = () => {
         <div>
           {loading ? (
             <div className="grid-2">
-              {[0, 1].map(i => (
-                <div key={i} className="glass-panel" style={{ height: 380, padding: 'var(--card-p)' }}>
-                  <div className="skeleton" style={{ height: 14, width: '40%', marginBottom: 20 }} />
-                  <div className="skeleton" style={{ height: 300 }} />
+              <div className="glass-panel" style={{ minHeight: 420, padding: 'var(--card-p)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <div className="skeleton" style={{ height: 14, width: '44%', marginBottom: 20 }} />
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1 }}>
+                  <div style={{ position: 'relative', width: 220, height: 220, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }} className="skeleton">
+                    <div style={{ width: 132, height: 132, borderRadius: '50%', background: 'var(--bg-surface)' }} />
+                  </div>
                 </div>
-              ))}
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 18 }}>
+                  {[68, 84, 72, 64].map((w, i) => (
+                    <div key={i} className="skeleton" style={{ height: 12, width: w, borderRadius: 999 }} />
+                  ))}
+                </div>
+              </div>
+              <div className="glass-panel" style={{ minHeight: 420, padding: 'var(--card-p)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <div className="skeleton" style={{ height: 14, width: '48%', marginBottom: 20 }} />
+                <div style={{ height: 300, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: 18, padding: '16px 20px 8px', borderBottom: '1px solid var(--border)' }}>
+                  {[92, 68, 54, 40, 26].map((h, i) => (
+                    <div key={i} className="skeleton" style={{ width: 42, height: `${h}%`, borderRadius: '6px 6px 0 0' }} />
+                  ))}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-around', paddingTop: 12 }}>
+                  {[54, 58, 52, 60, 48].map((w, i) => (
+                    <div key={i} className="skeleton" style={{ height: 10, width: w }} />
+                  ))}
+                </div>
+              </div>
             </div>
           ) : chartData.length === 0 ? (
             <div className="glass-panel" style={{ padding: '70px 40px', textAlign: 'center' }}>
@@ -724,9 +757,37 @@ const Reports = () => {
 
           {/* Table Container */}
           {previewLoading ? (
-            <div style={{ padding: '60px 0', textAlign: 'center' }}>
-              <RefreshCw size={32} className="spin" style={{ color: 'var(--primary)', margin: '0 auto 12px' }} />
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Loading report preview...</p>
+            <div style={{
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--r-md, 8px)',
+              overflow: 'hidden',
+              background: 'var(--bg-surface)',
+            }}>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1.2fr 1fr 0.9fr 0.8fr 0.9fr 1fr 0.9fr',
+                gap: 12,
+                padding: '12px 16px',
+                background: 'var(--bg-surface-2)',
+                borderBottom: '1px solid var(--border)',
+              }}>
+                {[88, 72, 64, 62, 74, 82, 68].map((w, i) => (
+                  <div key={i} className="skeleton" style={{ height: 11, width: `${w}%`, borderRadius: 5 }} />
+                ))}
+              </div>
+              {Array.from({ length: 7 }).map((_, rIdx) => (
+                <div key={rIdx} style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1.2fr 1fr 0.9fr 0.8fr 0.9fr 1fr 0.9fr',
+                  gap: 12,
+                  padding: '13px 16px',
+                  borderBottom: '1px solid var(--border)',
+                }}>
+                  {[78, 70, 62, 54, 72, 82, 60].map((w, cIdx) => (
+                    <div key={cIdx} className="skeleton" style={{ height: 13, width: `${w}%`, borderRadius: 5 }} />
+                  ))}
+                </div>
+              ))}
             </div>
           ) : !previewData || previewData.sampleRows.length === 0 ? (
             <div style={{ padding: '60px 20px', textAlign: 'center', border: '1px dashed var(--border, rgba(255,255,255,0.1))', borderRadius: 'var(--r-md, 10px)' }}>

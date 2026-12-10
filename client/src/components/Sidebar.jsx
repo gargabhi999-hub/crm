@@ -63,9 +63,9 @@ const Sidebar = ({ isOpen, onClose }) => {
         style={{
           width: sidebarWidth,
           height: '100vh',
-          background: '#ffffff',
-          borderRight: '1px solid #e5e7eb',
-          boxShadow: isHovered && !isOpen ? '10px 0 30px rgba(15, 23, 42, 0.10)' : 'none',
+          background: 'linear-gradient(180deg, #070d1f 0%, #0b224f 42%, #0c4d78 82%, #172554 100%)',
+          borderRight: '1px solid rgba(56, 189, 248, 0.20)',
+          boxShadow: isHovered && !isOpen ? '12px 0 34px rgba(7, 13, 31, 0.34)' : '4px 0 18px rgba(7, 13, 31, 0.14)',
           position: 'fixed',
           left: 0,
           top: 0,
@@ -79,8 +79,8 @@ const Sidebar = ({ isOpen, onClose }) => {
         {/* Header */}
         <div
           style={{
-            padding: expanded ? '18px 20px' : '18px 0',
-            borderBottom: '1px solid #f3f4f6',
+            padding: expanded ? '16px 18px' : '16px 0',
+            borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
             display: 'flex',
             justifyContent: expanded ? 'space-between' : 'center',
             alignItems: 'center',
@@ -99,16 +99,17 @@ const Sidebar = ({ isOpen, onClose }) => {
                 display: 'block',
                 flexShrink: 0,
                 userSelect: 'none',
+                filter: 'drop-shadow(0 4px 12px rgba(34, 211, 238, 0.28))',
               }}
             />
             {expanded && (
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 900, color: '#111827', margin: 0, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 900, color: '#ffffff', margin: 0, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
                 NEXUS
               </h2>
             )}
           </div>
           {isOpen && (
-            <button className="mobile-close-btn" onClick={onClose} style={{ display: 'none', background: 'none', border: 'none', cursor: 'pointer' }}>
+            <button className="mobile-close-btn" onClick={onClose} style={{ display: 'none', background: 'none', border: 'none', cursor: 'pointer', color: '#e2e8f0' }}>
               <X size={20} />
             </button>
           )}
@@ -122,8 +123,8 @@ const Sidebar = ({ isOpen, onClose }) => {
             alignItems: 'center',
             justifyContent: expanded ? 'flex-start' : 'center',
             gap: 12,
-            background: '#f9fafb',
-            borderBottom: '1px solid #f3f4f6',
+            background: 'rgba(255, 255, 255, 0.06)',
+            borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
           }}
         >
           <div
@@ -132,12 +133,13 @@ const Sidebar = ({ isOpen, onClose }) => {
               width: 38,
               height: 38,
               borderRadius: '50%',
-              background: '#6366f1',
+              background: 'linear-gradient(135deg, #06b6d4 0%, #2563eb 100%)',
+              border: '1.5px solid rgba(103, 232, 249, 0.45)',
               color: '#fff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontWeight: 700,
+              fontWeight: 800,
               fontSize: '0.85rem',
               flexShrink: 0,
             }}
@@ -146,10 +148,10 @@ const Sidebar = ({ isOpen, onClose }) => {
           </div>
           {expanded && (
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {user?.name}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#6b7280', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: '0.75rem', color: '#93c5fd', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
                 {role === 'superadmin' ? 'Super Admin' : role}
               </div>
             </div>
@@ -161,7 +163,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           className="simple-nav-scroll"
           style={{
             flex: 1,
-            padding: expanded ? '12px 10px' : '12px 10px',
+            padding: '12px 10px',
             overflowY: 'auto',
             overflowX: 'hidden',
           }}
@@ -183,7 +185,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                   padding: expanded ? '11px 14px' : '11px 0',
                   borderRadius: '10px',
                   textDecoration: 'none',
-                  color: '#4b5563',
+                  color: '#cbd5e1',
                   fontSize: '0.9rem',
                   fontWeight: 600,
                   marginBottom: '4px',
@@ -202,7 +204,7 @@ const Sidebar = ({ isOpen, onClose }) => {
         <div
           style={{
             padding: expanded ? '14px 16px' : '14px 10px',
-            borderTop: '1px solid #f3f4f6',
+            borderTop: '1px solid rgba(148, 163, 184, 0.16)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: expanded ? 'stretch' : 'center',
@@ -221,9 +223,9 @@ const Sidebar = ({ isOpen, onClose }) => {
               gap: expanded ? 10 : 0,
               padding: expanded ? '0 12px' : 0,
               borderRadius: '10px',
-              background: '#f3f4f6',
-              color: '#1f2937',
-              border: '1px solid #e5e7eb',
+              background: 'rgba(255, 255, 255, 0.10)',
+              color: '#f1f5f9',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
               fontWeight: 600,
               cursor: 'pointer',
               fontSize: '0.85rem',
@@ -245,12 +247,12 @@ const Sidebar = ({ isOpen, onClose }) => {
               gap: expanded ? 10 : 0,
               padding: expanded ? '0 12px' : 0,
               borderRadius: '10px',
-              background: '#ef4444',
+              background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
               color: '#fff',
               border: 'none',
               fontWeight: 700,
               cursor: 'pointer',
-              boxShadow: '0 4px 6px -1px rgba(239, 68, 68, 0.15)',
+              boxShadow: '0 4px 14px rgba(239, 68, 68, 0.32)',
               whiteSpace: 'nowrap',
             }}
           >
@@ -270,12 +272,13 @@ const Sidebar = ({ isOpen, onClose }) => {
           border-radius: 4px;
         }
         .simple-nav-link:hover {
-          background: #f3f4f6;
-          color: #111827;
+          background: rgba(255, 255, 255, 0.11);
+          color: #ffffff;
         }
         .simple-nav-link.active {
-          background: #6366f1;
+          background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
           color: #ffffff !important;
+          box-shadow: 0 4px 14px rgba(14, 165, 233, 0.34);
         }
         @media (max-width: 1024px) {
           .simple-sidebar {

@@ -274,7 +274,43 @@ const Workflow = () => {
     }
   };
 
-  if (loading && !data) return <div style={{ textAlign: 'center', padding: '100px' }}>Loading Workflow...</div>;
+  if (loading && !data) return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="glass-panel" style={{ padding: '16px 20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div className="skeleton" style={{ height: 16, width: 190 }} />
+          <div className="skeleton" style={{ height: 22, width: 92, borderRadius: 999 }} />
+        </div>
+        <div className="skeleton" style={{ height: 6, width: '100%', borderRadius: 999 }} />
+      </div>
+      <div className="workflow-grid">
+        <div className="glass-panel" style={{ padding: 'var(--card-p)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
+            <div className="skeleton" style={{ height: 20, width: '46%' }} />
+            <div className="skeleton" style={{ height: 22, width: 84, borderRadius: 999 }} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} style={{ padding: 12, background: 'var(--bg-surface-2)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)' }}>
+                <div className="skeleton" style={{ height: 9, width: '42%', marginBottom: 6 }} />
+                <div className="skeleton" style={{ height: 15, width: '78%' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="glass-panel" style={{ padding: 'var(--card-p)' }}>
+          <div className="skeleton" style={{ height: 20, width: '52%', marginBottom: 18 }} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 16 }}>
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="skeleton" style={{ height: 42, borderRadius: 'var(--r-md)' }} />
+            ))}
+          </div>
+          <div className="skeleton" style={{ height: 74, borderRadius: 'var(--r-md)', marginBottom: 14 }} />
+          <div className="skeleton" style={{ height: 44, borderRadius: 'var(--r-md)' }} />
+        </div>
+      </div>
+    </div>
+  );
 
   const total = data?.total || 0;
   const disposed = data?.disposed || 0;
@@ -460,10 +496,10 @@ const Workflow = () => {
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 20, paddingLeft: 18, borderLeft: '2px dashed var(--border)' }}>
                     {[1, 2].map(n => (
-                      <div key={n} style={{ position: 'relative', opacity: 0.5 }}>
-                        <div style={{ position: 'absolute', left: -25, top: 4, width: 12, height: 12, borderRadius: '50%', background: 'var(--border)' }} />
-                        <div style={{ width: '120px', height: '14px', background: 'var(--border)', borderRadius: '4px', marginBottom: '8px', animation: 'pulse 1.5s infinite ease-in-out' }} />
-                        <div style={{ width: '100%', height: '36px', background: 'var(--border)', borderRadius: 'var(--r-md)', animation: 'pulse 1.5s infinite ease-in-out' }} />
+                      <div key={n} style={{ position: 'relative' }}>
+                        <div className="skeleton" style={{ position: 'absolute', left: -25, top: 4, width: 12, height: 12, borderRadius: '50%' }} />
+                        <div className="skeleton" style={{ width: 128, height: 14, borderRadius: 4, marginBottom: 8 }} />
+                        <div className="skeleton" style={{ width: '100%', height: 38, borderRadius: 'var(--r-md)' }} />
                       </div>
                     ))}
                   </div>

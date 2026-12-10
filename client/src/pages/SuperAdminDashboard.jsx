@@ -18,13 +18,14 @@ import './SuperAdminDashboard.css';
    SUPER SKELETON
 ───────────────────────────────────────── */
 const SuperSkeleton = () => (
-  <div className="sa-glass-card sa-skeleton">
-    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-      <div style={{ width: 50, height: 50, borderRadius: 16, background: 'rgba(255,255,255,0.2)' }} />
-      <div style={{ flex: 1 }}>
-        <div style={{ height: 12, width: '40%', background: 'rgba(255,255,255,0.2)', borderRadius: 4, marginBottom: 8 }} />
-        <div style={{ height: 24, width: '60%', background: 'rgba(255,255,255,0.2)', borderRadius: 4 }} />
+  <div className="sa-glass-card">
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="skeleton" style={{ height: 10, width: '58%', borderRadius: 5, marginBottom: 10 }} />
+        <div className="skeleton" style={{ height: 28, width: '48%', borderRadius: 8, marginBottom: 10 }} />
+        <div className="skeleton" style={{ height: 10, width: '68%', borderRadius: 5 }} />
       </div>
+      <div className="skeleton" style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0 }} />
     </div>
   </div>
 );
@@ -163,8 +164,64 @@ const SuperAdminDashboard = () => {
       </div>
 
       {loading ? (
-        <div className="sa-bento-grid">
-          {Array.from({ length: 7 }).map((_, i) => <SuperSkeleton key={i} />)}
+        <div className="sa-main-content">
+          <div className="sa-section-title">Platform Overview</div>
+          <div className="sa-grid-4">
+            {Array.from({ length: 4 }).map((_, i) => <SuperSkeleton key={`ov-${i}`} />)}
+          </div>
+
+          <div className="sa-section-title" style={{ marginTop: 32 }}>Revenue & Conversions</div>
+          <div className="sa-grid-4">
+            {Array.from({ length: 4 }).map((_, i) => <SuperSkeleton key={`rev-${i}`} />)}
+          </div>
+
+          <div className="sa-bento-layout" style={{ marginTop: 32 }}>
+            <div className="sa-glass-card sa-chart-container">
+              <div className="sa-card-header" style={{ marginBottom: 20 }}>
+                <div className="skeleton" style={{ height: 16, width: 190, borderRadius: 6 }} />
+                <div className="skeleton" style={{ height: 22, width: 78, borderRadius: 20 }} />
+              </div>
+              <div style={{ height: 300, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: 16, padding: '20px 16px 8px', borderBottom: '1px solid var(--border)' }}>
+                {[55, 82, 46, 92, 68, 76].map((h, idx) => (
+                  <div key={idx} style={{ flex: 1, maxWidth: 46, display: 'flex', alignItems: 'flex-end', gap: 6, height: '100%' }}>
+                    <div className="skeleton" style={{ flex: 1, height: `${h}%`, borderRadius: '6px 6px 0 0' }} />
+                    <div className="skeleton" style={{ flex: 1, height: `${Math.max(24, h - 22)}%`, borderRadius: '6px 6px 0 0' }} />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="sa-glass-card sa-table-container">
+              <div className="sa-card-header" style={{ marginBottom: 16 }}>
+                <div className="skeleton" style={{ height: 16, width: 140, borderRadius: 6 }} />
+                <div className="skeleton" style={{ height: 32, width: 132, borderRadius: 8 }} />
+              </div>
+              <div className="sa-table-wrapper">
+                <table className="sa-table">
+                  <thead>
+                    <tr>
+                      <th>Admin Name</th>
+                      <th>Conv. Leads</th>
+                      <th>Appointments</th>
+                      <th>Callbacks</th>
+                      <th style={{ textAlign: 'right' }}>Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: 4 }).map((_, rIdx) => (
+                      <tr key={rIdx}>
+                        <td><div className="skeleton" style={{ height: 13, width: '78%' }} /></td>
+                        <td><div className="skeleton" style={{ height: 24, width: 38, borderRadius: 6 }} /></td>
+                        <td><div className="skeleton" style={{ height: 24, width: 38, borderRadius: 6 }} /></td>
+                        <td><div className="skeleton" style={{ height: 24, width: 38, borderRadius: 6 }} /></td>
+                        <td style={{ textAlign: 'right' }}><div className="skeleton" style={{ height: 14, width: 68, marginLeft: 'auto' }} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       ) : (
         <div className="sa-main-content">
