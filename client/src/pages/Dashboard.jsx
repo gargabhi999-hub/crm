@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import SuperAdminDashboard from './SuperAdminDashboard';
 import BreakTimerOverlay from '../components/BreakTimerOverlay';
+import PageHeader from '../components/PageHeader';
 
 /* ─────────────────────────────────────────
    SKELETON LOADER
@@ -285,67 +286,49 @@ const Dashboard = () => {
   return (
     <div style={{ animation: 'revealUp 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards' }}>
 
-      {/* ── PAGE HEADER ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ minWidth: 200 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg,var(--primary),var(--violet))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Activity size={16} color="#fff" strokeWidth={2.5} />
-            </div>
-            <h1 style={{ fontSize: 'var(--h1)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.03em' }}>
-              Dashboard
-            </h1>
-          </div>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, fontWeight: 500 }}>
-            Welcome, <strong style={{ color: 'var(--text-primary)', fontWeight: 800 }}>{user?.name}</strong>
-          </p>
+      <PageHeader
+        title="Dashboard"
+        actions={
+          <>
+            {user?.role === 'superadmin' && (
+              <button
+                onClick={handleGlobalWipe}
+                className="btn btn-danger"
+                style={{ fontSize: '0.8rem', padding: '8px 14px' }}
+              >
+                <Trash2 size={14} /> Global System Wipe
+              </button>
+            )}
 
-        </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {user?.role === 'superadmin' && (
             <button
-              onClick={handleGlobalWipe}
-              className="btn btn-danger"
+              onClick={() => fetchDashboardData(true)}
+              disabled={refreshing || loading}
+              className="btn btn-outline"
               style={{
                 fontSize: '0.8rem',
                 padding: '8px 14px',
+                opacity: (refreshing || loading) ? 0.6 : 1
               }}
             >
-              <Trash2 size={14} /> Global System Wipe
+              <RefreshCw size={14} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
+              Refresh
             </button>
-          )}
 
-          <button
-            onClick={() => fetchDashboardData(true)}
-            disabled={refreshing || loading}
-            className="btn btn-outline"
-            style={{
-              fontSize: '0.8rem',
-              padding: '8px 14px',
-              opacity: (refreshing || loading) ? 0.6 : 1
-            }}
-          >
-            <RefreshCw size={14} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
-            Refresh
-          </button>
-
-          {user?.role === 'admin' && (
-            <button
-              onClick={() => {
-                setReceiverMail(user?.receiverMail || '');
-                setShowAdminSettings(true);
-              }}
-              className="btn btn-primary"
-              style={{
-                fontSize: '0.8rem',
-                padding: '8px 14px',
-              }}
-            >
-              <Settings size={14} /> Settings
-            </button>
-          )}
-        </div>
-      </div>
+            {user?.role === 'admin' && (
+              <button
+                onClick={() => {
+                  setReceiverMail(user?.receiverMail || '');
+                  setShowAdminSettings(true);
+                }}
+                className="btn btn-primary"
+                style={{ fontSize: '0.8rem', padding: '8px 14px' }}
+              >
+                <Settings size={14} /> Settings
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* ── DATE RANGE FILTER BAR ── */}
       {user?.role !== 'agent' && (

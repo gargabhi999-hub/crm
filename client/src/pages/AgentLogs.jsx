@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { 
-  Clock, Search, Calendar, RefreshCw, Coffee, Activity, User, ShieldAlert, CheckCircle2, ArrowLeft, Users, AlertTriangle 
+  Clock, Search, Calendar, RefreshCw, Coffee, Activity, User, ShieldAlert, CheckCircle2, ArrowLeft, Users, AlertTriangle, FileSpreadsheet
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import PageHeader from '../components/PageHeader';
+import './MyLeads.css';
 
 const AgentLogs = () => {
   const { user } = useAuth();
@@ -178,23 +180,9 @@ const AgentLogs = () => {
   return (
     <div style={{ animation: 'revealUp 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards' }}>
       
-      {/* Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg,var(--primary),var(--violet))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Clock size={16} color="#fff" strokeWidth={2.5} />
-            </div>
-            <h1 style={{ fontSize: 'var(--h1)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.03em' }}>
-              Agents Logs Dashboard
-            </h1>
-          </div>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, fontWeight: 500 }}>
-            Advanced real-time tracking of work shifts, lunch breaks, bio breaks, and tea break allocations.
-          </p>
-        </div>
-        
-        <div style={{ display: 'flex', gap: 10 }}>
+      <PageHeader
+        title="Agents Logs Dashboard"
+        actions={
           <button
             onClick={() => fetchLogs(true)}
             disabled={refreshing || loading}
@@ -204,8 +192,8 @@ const AgentLogs = () => {
             <RefreshCw size={14} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
             Sync Logs
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* KPI Stats Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
@@ -433,49 +421,68 @@ const AgentLogs = () => {
 
       </div>
 
-      {/* Logs Table Panel */}
-      <div className="glass-panel" style={{ overflow: 'hidden', borderRadius: 16, border: '1px solid var(--border)' }}>
+      {/* Logs Table Panel (Excel Grid Theme) */}
+      <div className="excel-spreadsheet-window" style={{ height: 'auto', maxHeight: 'calc(100vh - 230px)', minHeight: 400 }}>
+        <div className="excel-sheet-toolbar">
+          <div className="excel-sheet-toolbar-header">
+            <div className="excel-sheet-toolbar-left">
+              <div className="excel-tab-badge">
+                <FileSpreadsheet className="excel-tab-badge-icon" />
+                <span>Agent Logs Sheet</span>
+              </div>
+            </div>
+            <div className="excel-toolbar-stats">
+              <span className="excel-stat-pill">
+                Sessions: <strong>{filteredLogs.length}</strong>
+              </span>
+              <span className="excel-stat-pill" style={{ color: '#059669' }}>
+                Active: <strong>{activeSessions}</strong>
+              </span>
+              <span className="excel-stat-pill" style={{ color: '#d97706' }}>
+                On Break: <strong>{breakSessions}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
         {loading ? (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div className="excel-table-container">
+            <table className="excel-grid-table">
               <thead>
-                <tr style={{ background: 'rgba(248,250,252,0.6)', borderBottom: '1px solid var(--border)' }}>
-                  {['Agent Details', 'Date', 'Session Times', 'Gross Login', 'Lunch Break (30m)', 'Bio Break (10m)', 'Tea Break (15m)', 'Net Work Time', 'Status'].map(h => (
-                    <th key={h} style={{
-                      padding: '14px 20px',
-                      textAlign: 'left',
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      color: 'var(--text-muted)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      whiteSpace: 'nowrap'
-                    }}>
-                      {h}
-                    </th>
-                  ))}
+                <tr>
+                  <th className="sticky-col-index">#</th>
+                  <th className="sticky-col-name">Agent Details</th>
+                  <th>Date</th>
+                  <th>Session Times</th>
+                  <th>Gross Login</th>
+                  <th>Lunch Break (30m)</th>
+                  <th>Bio Break (10m)</th>
+                  <th>Tea Break (15m)</th>
+                  <th>Net Work Time</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {Array.from({ length: 6 }).map((_, rIdx) => (
-                  <tr key={rIdx} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '14px 20px' }}>
+                  <tr key={rIdx} className="excel-row">
+                    <td className="sticky-col-index"><div className="skeleton" style={{ height: 13, width: 22, margin: '0 auto' }} /></td>
+                    <td className="sticky-col-name">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div className="skeleton" style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0 }} />
+                        <div className="skeleton" style={{ width: 26, height: 26, borderRadius: 6, flexShrink: 0 }} />
                         <div>
-                          <div className="skeleton" style={{ height: 13, width: 92, marginBottom: 5 }} />
+                          <div className="skeleton" style={{ height: 13, width: 92, marginBottom: 4 }} />
                           <div className="skeleton" style={{ height: 10, width: 64 }} />
                         </div>
                       </div>
                     </td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 106 }} /></td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 58 }} /></td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 48 }} /></td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 48 }} /></td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 13, width: 48 }} /></td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 14, width: 62 }} /></td>
-                    <td style={{ padding: '14px 20px' }}><div className="skeleton" style={{ height: 22, width: 72, borderRadius: 999 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 106 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 58 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
+                    <td><div className="skeleton" style={{ height: 14, width: 62 }} /></td>
+                    <td><div className="skeleton" style={{ height: 22, width: 72, borderRadius: 999 }} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -490,125 +497,110 @@ const AgentLogs = () => {
             </p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div className="excel-table-container">
+            <table className="excel-grid-table">
               <thead>
-                <tr style={{ background: 'rgba(248,250,252,0.6)', borderBottom: '1px solid var(--border)' }}>
-                  {['Agent Details', 'Date', 'Session Times', 'Gross Login', 'Lunch Break (30m)', 'Bio Break (10m)', 'Tea Break (15m)', 'Net Work Time', 'Status'].map(h => (
-                    <th key={h} style={{ 
-                      padding: '14px 20px', 
-                      textAlign: 'left', 
-                      fontSize: '0.7rem', 
-                      fontWeight: 800, 
-                      color: 'var(--text-muted)', 
-                      textTransform: 'uppercase', 
-                      letterSpacing: '0.05em', 
-                      whiteSpace: 'nowrap' 
-                    }}>
-                      {h}
-                    </th>
-                  ))}
+                <tr>
+                  <th className="sticky-col-index">#</th>
+                  <th className="sticky-col-name">Agent Details</th>
+                  <th>Date</th>
+                  <th>Session Times</th>
+                  <th>Gross Login</th>
+                  <th>Lunch Break (30m)</th>
+                  <th>Bio Break (10m)</th>
+                  <th>Tea Break (15m)</th>
+                  <th>Net Work Time</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredLogs.map((log) => {
+                {filteredLogs.map((log, idx) => {
                   const grossSeconds = calculateGrossDuration(log.loginAt, log.logoutAt);
                   const isCurrentlyActive = !log.logoutAt;
-                  
+                  const statusColor = isCurrentlyActive ? (log.activeBreakType ? '#f59e0b' : '#10b981') : 'var(--border)';
+
                   return (
-                    <tr 
-                      key={log.id} 
-                      style={{ 
-                        borderBottom: '1px solid rgba(0,0,0,0.04)', 
-                        transition: 'background 0.2s' 
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(99,102,241,0.02)'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                    >
-                      {/* Agent details */}
-                      <td style={{ padding: '14px 20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <div style={{ 
-                            width: 32, height: 32, borderRadius: '50%',
-                            background: 'linear-gradient(135deg, var(--primary), var(--violet))',
-                            color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: '0.72rem', fontWeight: 800, flexShrink: 0
-                          }}>
+                    <tr key={log.id} className="excel-row">
+                      <td className="sticky-col-index" style={{ borderLeft: `4px solid ${statusColor}` }}>
+                        <span style={{ fontSize: '0.7rem', opacity: 0.9, fontWeight: 800 }}>{idx + 1}</span>
+                      </td>
+
+                      <td className="sticky-col-name">
+                        <div className="excel-cell-name-box">
+                          <div
+                            className="excel-avatar-icon"
+                            style={{
+                              background: isCurrentlyActive
+                                ? (log.activeBreakType ? 'rgba(245,158,11,0.14)' : 'rgba(16,185,129,0.14)')
+                                : 'var(--bg-surface-2)',
+                              color: isCurrentlyActive
+                                ? (log.activeBreakType ? '#d97706' : '#059669')
+                                : 'var(--text-muted)',
+                              fontWeight: 800,
+                              fontSize: '0.72rem',
+                            }}
+                          >
                             {log.agentName?.charAt(0)?.toUpperCase() || 'U'}
                           </div>
-                          <div>
-                            <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#1e293b' }}>{log.agentName}</div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>TL: {log.tlName || 'N/A'}</div>
+                          <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                            <div className="excel-name-text" title={log.agentName}>{log.agentName}</div>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                              TL: {log.tlName || 'N/A'}
+                            </div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Date */}
-                      <td style={{ padding: '14px 20px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-                        {formatDate(log.loginAt)}
+                      <td className="excel-date-cell">
+                        <span className="excel-date-day">{formatDate(log.loginAt)}</span>
                       </td>
 
-                      {/* Session Times */}
-                      <td style={{ padding: '14px 20px', fontSize: '0.76rem', fontWeight: 500, color: '#334155', whiteSpace: 'nowrap' }}>
+                      <td style={{ fontSize: '0.76rem', fontWeight: 500, color: '#334155', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                           <div><span style={{ color: '#10b981', fontWeight: 700, fontSize: '0.68rem', marginRight: 4 }}>IN:</span> {formatTime(log.loginAt)}</div>
                           <div><span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.68rem', marginRight: 4 }}>OUT:</span> {formatTime(log.logoutAt)}</div>
                         </div>
                       </td>
 
-                      {/* Gross Duration */}
-                      <td style={{ padding: '14px 20px', fontSize: '0.8rem', fontWeight: 700, color: '#1e293b' }}>
+                      <td style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1e293b', whiteSpace: 'nowrap' }}>
                         {formatDuration(grossSeconds)}
                       </td>
 
-                      {/* Lunch Break */}
-                      <td style={{ padding: '14px 20px' }}>
-                        {renderBreakProgressBar(log.lunchDuration, limits.lunch, 'Lunch')}
-                      </td>
+                      <td>{renderBreakProgressBar(log.lunchDuration, limits.lunch, 'Lunch')}</td>
+                      <td>{renderBreakProgressBar(log.bioDuration, limits.bio, 'Bio')}</td>
+                      <td>{renderBreakProgressBar(log.teaDuration, limits.tea, 'Tea')}</td>
 
-                      {/* Bio Break */}
-                      <td style={{ padding: '14px 20px' }}>
-                        {renderBreakProgressBar(log.bioDuration, limits.bio, 'Bio')}
-                      </td>
-
-                      {/* Tea Break */}
-                      <td style={{ padding: '14px 20px' }}>
-                        {renderBreakProgressBar(log.teaDuration, limits.tea, 'Tea')}
-                      </td>
-
-                      {/* Net Work Time */}
-                      <td style={{ padding: '14px 20px', fontSize: '0.84rem', fontWeight: 900, color: 'var(--primary)' }}>
+                      <td style={{ fontSize: '0.84rem', fontWeight: 900, color: 'var(--primary)', whiteSpace: 'nowrap' }}>
                         {formatDuration(isCurrentlyActive ? (grossSeconds - (log.lunchDuration + log.bioDuration + log.teaDuration)) : log.totalWorkTime)}
                       </td>
 
-                      {/* Status */}
-                      <td style={{ padding: '14px 20px' }}>
+                      <td style={{ whiteSpace: 'nowrap' }}>
                         {isCurrentlyActive ? (
-                          <span style={{ 
-                            padding: '4px 8px', 
-                            borderRadius: 99, 
-                            background: log.activeBreakType ? 'rgba(245,158,11,0.08)' : 'rgba(16,185,129,0.08)',
-                            color: log.activeBreakType ? '#f59e0b' : '#10b981',
-                            fontSize: '0.68rem',
-                            fontWeight: 800,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.04em',
-                            border: `1px solid ${log.activeBreakType ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)'}`
-                          }}>
+                          <span
+                            className="badge"
+                            style={{
+                              padding: '3px 8px',
+                              background: log.activeBreakType ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.12)',
+                              color: log.activeBreakType ? '#d97706' : '#059669',
+                              fontSize: '0.67rem',
+                              fontWeight: 800,
+                              textTransform: 'uppercase',
+                            }}
+                          >
                             {log.activeBreakType ? `On ${log.activeBreakType}` : 'Active'}
                           </span>
                         ) : (
-                          <span style={{ 
-                            padding: '4px 8px', 
-                            borderRadius: 99, 
-                            background: '#f1f5f9',
-                            color: '#64748b',
-                            fontSize: '0.68rem',
-                            fontWeight: 800,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.04em',
-                            border: '1px solid #e2e8f0'
-                          }}>
+                          <span
+                            className="badge"
+                            style={{
+                              padding: '3px 8px',
+                              background: 'var(--bg-surface-2)',
+                              color: 'var(--text-muted)',
+                              fontSize: '0.67rem',
+                              fontWeight: 800,
+                              textTransform: 'uppercase',
+                            }}
+                          >
                             Logged Out
                           </span>
                         )}

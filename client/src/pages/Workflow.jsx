@@ -9,6 +9,7 @@ import {
   TrendingUp, RefreshCw, AlertCircle, Phone, MessageCircle
 } from 'lucide-react';
 import WhatsAppIcon from '../components/WhatsAppIcon';
+import PageHeader from '../components/PageHeader';
 
 const DISPS = [
   { key: 'Lead', label: 'Lead', color: '#10b981', badgeClass: 'badge-success' },
@@ -275,7 +276,9 @@ const Workflow = () => {
   };
 
   if (loading && !data) return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <>
+      <PageHeader title="Calling Queue" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div className="glass-panel" style={{ padding: '16px 20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div className="skeleton" style={{ height: 16, width: 190 }} />
@@ -310,6 +313,7 @@ const Workflow = () => {
         </div>
       </div>
     </div>
+    </>
   );
 
   const total = data?.total || 0;
@@ -333,6 +337,10 @@ const Workflow = () => {
 
     return (
       <div className="animate-fade-in">
+        <PageHeader
+          title="Calling Queue"
+          badge={<span className="badge badge-success" style={{ padding: '4px 10px', fontSize: '0.75rem' }}>100% Complete</span>}
+        />
         <div className="glass-panel" style={{ padding: 'clamp(30px, 8vw, 60px)', textAlign: 'center', maxWidth: 800, margin: '20px auto', position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 6, background: 'var(--border)' }}>
             <div style={{ width: '100%', height: '100%', background: 'var(--success)', transition: 'width 1s ease' }} />
@@ -404,23 +412,15 @@ const Workflow = () => {
 
   return (
     <div className="animate-reveal">
-      {/* Dynamic Progress Header */}
+      <PageHeader
+        title="Calling Queue"
+        badge={<span className="badge badge-primary" style={{ padding: '4px 10px', fontSize: '0.75rem', fontWeight: 800 }}>{progressPercent}% Complete</span>}
+      />
+
+      {/* Dynamic Progress Track */}
       <div className="workflow-header" style={{ marginBottom: 20 }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10, gap: 12, flexWrap: 'wrap' }}>
-            <div>
-              <h1 style={{ fontSize: 'var(--h1)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <PhoneCall size={20} color="var(--primary)" /> Calling Queue
-              </h1>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)' }}>{progressPercent}% Complete</span>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{disposed} / {total} Contacts</div>
-            </div>
-          </div>
-          <div className="progress-bar-track">
-            <div className="progress-bar-fill" style={{ width: `${progressPercent}%` }} />
-          </div>
+        <div className="progress-bar-track">
+          <div className="progress-bar-fill" style={{ width: `${progressPercent}%` }} />
         </div>
       </div>
 

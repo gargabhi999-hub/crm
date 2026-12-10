@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
-import { Phone, Clock, ChevronRight, Bell, User, AlertTriangle, X, Check, Award, Star, Trash2 } from 'lucide-react';
+import { Phone, Clock, ChevronRight, Bell, User, AlertTriangle, X, Check, Award, Star, Trash2, FileSpreadsheet, ChevronLeft } from 'lucide-react';
+import PageHeader from '../components/PageHeader';
+import './MyLeads.css';
 
 const MyCallbacks = () => {
   const { user } = useAuth();
@@ -283,113 +285,318 @@ const MyCallbacks = () => {
     );
   };
 
-  return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title" style={{ fontSize: 'var(--h1)' }}>
-            <Clock size={24} style={{ color: 'var(--primary)' }} /> Follow Ups
-          </h1>
-          <p className="page-subtitle">Your scheduled follow-up calls with potential leads</p>
-        </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <div className="search-box">
-            <input 
-              type="text" 
-              placeholder="Search callbacks..." 
-              value={searchTerm}
-              onChange={e => { setSearchTerm(e.target.value); setPage(1); }}
-              className="input-field"
-              style={{ marginBottom: 0, minWidth: 200 }}
-            />
-          </div>
-          {user?.role === 'superadmin' && (
-            <button className="btn btn-danger" onClick={handleWipeCallbacks} style={{ fontSize: '0.75rem', padding: '6px 12px' }}>
-              <Trash2 size={14} /> Wipe All Callbacks
-            </button>
-          )}
-          <span className="badge badge-primary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
-            {callbacks.length} Scheduled
-          </span>
-        </div>
-      </div>
+  const pageOffset = (page - 1) * limit;
 
-      {callbacks.length > 0 && (
-        <div className="glass-panel" style={{ padding: '12px 20px', marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderRadius: 'var(--r-md)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <input
-              type="checkbox"
-              checked={selectedIds.length === callbacks.length && callbacks.length > 0}
-              onChange={toggleSelectAll}
-              style={{ width: 18, height: 18, cursor: 'pointer' }}
-            />
-            <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>
-              {selectedIds.length > 0 ? `${selectedIds.length} Selected` : 'Select All'}
-            </span>
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            {selectedIds.length > 0 && (
+  return (
+    <div className="leads-page-container">
+      <PageHeader
+        title="Follow Ups"
+        actions={
+          <>
+            <div className="search-box">
+              <input
+                type="text"
+                placeholder="Search callbacks..."
+                value={searchTerm}
+                onChange={e => { setSearchTerm(e.target.value); setPage(1); }}
+                className="input-field"
+                style={{ marginBottom: 0, minWidth: 180, height: 36, padding: '6px 12px' }}
+              />
+            </div>
+            {user?.role === 'superadmin' && (
               <>
-                <button className="btn btn-primary" onClick={handleBulkRequeue} style={{ padding: '8px 16px', fontSize: '0.8rem' }}>
-                  <Check size={14} /> Add to Workflow
+                <button className="btn btn-danger" onClick={handleWipeCallbacks} style={{ fontSize: '0.78rem', padding: '7px 12px' }}>
+                  <Trash2 size={14} /> Wipe All Callbacks
                 </button>
-                {user?.role === 'admin' && (
-                  <button className="btn btn-danger" onClick={handleBulkDelete} style={{ padding: '8px 16px', fontSize: '0.8rem' }}>
-                    <X size={14} /> Bulk Delete
-                  </button>
-                )}
+                <span className="badge badge-primary" style={{ padding: '7px 14px', fontSize: '0.8rem' }}>
+                  {callbacks.length} Scheduled
+                </span>
               </>
             )}
-          </div>
-        </div>
-      )}
+          </>
+        }
+      />
 
       {loading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="glass-panel appt-card">
-              <div className="skeleton appt-date-col" style={{ minHeight: 120, borderRadius: 0 }} />
-              <div className="appt-content">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="skeleton" style={{ height: 17, width: '38%', marginBottom: 12 }} />
-                  <div style={{ display: 'flex', gap: 14, marginBottom: 12 }}>
-                    <div className="skeleton" style={{ height: 12, width: 108 }} />
-                    <div className="skeleton" style={{ height: 12, width: 92 }} />
-                  </div>
-                  <div className="skeleton" style={{ height: 22, width: 148, borderRadius: 999 }} />
-                </div>
-                <div className="skeleton" style={{ height: 40, width: 142, borderRadius: 'var(--r-md)', flexShrink: 0 }} />
+        <div className="excel-spreadsheet-window">
+          <div className="excel-sheet-toolbar">
+            <div className="excel-sheet-toolbar-header">
+              <div className="excel-sheet-toolbar-left">
+                <div className="skeleton" style={{ height: 28, width: 146, borderRadius: 8 }} />
+              </div>
+              <div className="excel-toolbar-stats">
+                <div className="skeleton" style={{ height: 24, width: 88, borderRadius: 999 }} />
               </div>
             </div>
-          ))}
+            <div className="excel-pagination-toolbar">
+              <div className="skeleton" style={{ height: 24, width: 150, borderRadius: 6 }} />
+            </div>
+          </div>
+          <div className="excel-table-container">
+            <table className="excel-grid-table">
+              <thead>
+                <tr>
+                  <th className="sticky-col-index">#</th>
+                  <th className="sticky-col-name">Client / Contact</th>
+                  <th>Phone</th>
+                  <th>Source & Status</th>
+                  <th>Callback Date</th>
+                  <th>Remarks</th>
+                  <th className="excel-actions-header">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 8 }).map((_, rIdx) => (
+                  <tr key={rIdx} className="excel-row">
+                    <td className="sticky-col-index"><div className="skeleton" style={{ height: 13, width: 22, margin: '0 auto' }} /></td>
+                    <td className="sticky-col-name">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div className="skeleton" style={{ width: 26, height: 26, borderRadius: 6, flexShrink: 0 }} />
+                        <div style={{ flex: 1 }}>
+                          <div className="skeleton" style={{ height: 13, width: 118, marginBottom: 4 }} />
+                          <div className="skeleton" style={{ height: 10, width: 76 }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td><div className="skeleton" style={{ height: 13, width: 96 }} /></td>
+                    <td><div className="skeleton" style={{ height: 22, width: 126, borderRadius: 999 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 96 }} /></td>
+                    <td><div className="skeleton" style={{ height: 13, width: 156 }} /></td>
+                    <td className="excel-actions-cell">
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
+                        <div className="skeleton" style={{ width: 32, height: 32, borderRadius: 8 }} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : callbacks.length === 0 ? (
+        <div className="glass-panel" style={{ padding: '80px 40px', textAlign: 'center' }}>
+          <Clock size={64} style={{ opacity: 0.08, margin: '0 auto 20px', display: 'block' }} />
+          <h3 style={{ marginBottom: 8 }}>No scheduled callbacks</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+            No scheduled follow-up callbacks match your current filter.
+          </p>
         </div>
       ) : (
-        <>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: 12, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Clock size={18} color="var(--primary)" /> Scheduled Callbacks
-            <span className="badge" style={{ fontSize: '0.75rem', background: 'var(--bg-surface-2)', color: 'var(--text-muted)' }}>{callbacks.length}</span>
-          </h2>
-          {renderList(callbacks, 'No scheduled follow-up callbacks.')}
-        </>
-      )}
+        <div className="excel-spreadsheet-window">
+          {/* Sheet Toolbar */}
+          <div className="excel-sheet-toolbar">
+            <div className="excel-sheet-toolbar-header">
+              <div className="excel-sheet-toolbar-left">
+                <div className="excel-tab-badge">
+                  <FileSpreadsheet className="excel-tab-badge-icon" />
+                  <span>Callbacks Sheet</span>
+                </div>
+              </div>
+              <div className="excel-toolbar-stats">
+                <span className="excel-stat-pill">
+                  Rows: <strong>{callbacks.length}</strong>
+                </span>
+                {selectedIds.length > 0 && (
+                  <>
+                    <span className="excel-stat-pill" style={{ color: 'var(--primary)', borderColor: 'var(--primary-glow)' }}>
+                      Sel: <strong>{selectedIds.length}</strong>
+                    </span>
+                    <button className="excel-page-btn" style={{ background: 'var(--primary)', color: '#fff', borderColor: 'var(--primary)', padding: '5px 10px' }} onClick={handleBulkRequeue}>
+                      <Check size={12} /> Add to Workflow
+                    </button>
+                    {user?.role === 'admin' && (
+                      <button className="excel-page-btn" style={{ background: 'var(--danger)', color: '#fff', borderColor: 'var(--danger)', padding: '5px 10px' }} onClick={handleBulkDelete}>
+                        <Trash2 size={12} /> Bulk Delete
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
 
-      {totalPages > 1 && (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 24, paddingBottom: 24 }}>
-          <button 
-            className="btn btn-outline" 
-            disabled={page === 1} 
-            onClick={() => setPage(p => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
-          <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Page {page} of {totalPages}</span>
-          <button 
-            className="btn btn-outline" 
-            disabled={page === totalPages} 
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-          >
-            Next
-          </button>
+            <div className="excel-pagination-toolbar">
+              <span className="excel-pagination-counter">
+                Page <strong style={{ color: 'var(--primary)' }}>{page}</strong> of <strong>{totalPages}</strong>
+              </span>
+              <div className="excel-pagination-divider" />
+              <button
+                type="button"
+                className="excel-page-btn"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={13} /> Prev
+              </button>
+              <button
+                type="button"
+                className="excel-page-btn"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              >
+                Next <ChevronRight size={13} />
+              </button>
+            </div>
+          </div>
+
+          {/* Excel Table Container */}
+          <div className="excel-table-container">
+            <table className="excel-grid-table">
+              <thead>
+                <tr>
+                  <th className="sticky-col-index">
+                    <input
+                      type="checkbox"
+                      checked={callbacks.length > 0 && selectedIds.length === callbacks.length}
+                      onChange={toggleSelectAll}
+                      style={{ cursor: 'pointer', accentColor: 'var(--primary)' }}
+                      title="Select All"
+                    />
+                  </th>
+                  <th className="sticky-col-name">Client / Contact</th>
+                  <th>Phone</th>
+                  <th>Source & Status</th>
+                  <th>Callback Date</th>
+                  <th>Remarks</th>
+                  <th className="excel-actions-header">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {callbacks.map((cb, idx) => {
+                  const fields = cb.fields || {};
+                  const name = fields.Name || fields.name || 'Unknown Client';
+                  const phone = fields.Phone || fields.phone || fields.Mobile || 'N/A';
+                  const today = isToday(cb.callBackDt);
+                  const { month, day, time, year, isPast } = formatMonthDay(cb.callBackDt);
+                  const isSel = selectedIds.includes(cb._id);
+                  const rowNum = pageOffset + idx + 1;
+                  const statusColor = today ? 'var(--primary)' : isPast ? '#f59e0b' : cb.source === 'lead' ? '#10b981' : '#06b6d4';
+
+                  const cleanRemark = cb.remarks
+                    ? cb.remarks
+                        .split(' | ')
+                        .map(r => r.startsWith('[Later CB Remark:') ? r.replace('[Later CB Remark:', '').replace(']', '').trim() : r)
+                        .join(' • ')
+                    : '';
+
+                  return (
+                    <tr key={cb._id} className={`excel-row ${isSel ? 'selected' : ''}`}>
+                      <td className="sticky-col-index" style={{ borderLeft: `4px solid ${statusColor}` }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                          <input
+                            type="checkbox"
+                            checked={isSel}
+                            onChange={() => toggleSelect(cb._id)}
+                            style={{ cursor: 'pointer', accentColor: 'var(--primary)', width: 14, height: 14 }}
+                          />
+                          <span style={{ fontSize: '0.7rem', opacity: 0.9, fontWeight: 800 }}>{rowNum}</span>
+                        </div>
+                      </td>
+
+                      <td className="sticky-col-name">
+                        <div className="excel-cell-name-box">
+                          <div
+                            className="excel-avatar-icon"
+                            style={{
+                              background: today ? 'rgba(37,99,235,0.14)' : cb.source === 'lead' ? 'rgba(16,185,129,0.14)' : 'rgba(6,182,212,0.14)',
+                              color: statusColor,
+                            }}
+                          >
+                            {today ? <Bell size={13} /> : <Clock size={13} />}
+                          </div>
+                          <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                            <div className="excel-name-text" title={name}>{name}</div>
+                            {cb.agentName && (
+                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                Agent: {cb.agentName}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="excel-phone-cell">
+                        <a
+                          href={phone !== 'N/A' ? `tel:${phone}` : undefined}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--text-secondary)', textDecoration: 'none', fontWeight: 600 }}
+                        >
+                          <Phone size={12} style={{ color: 'var(--primary)' }} />
+                          <span>{phone}</span>
+                        </a>
+                      </td>
+
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span
+                            className="badge"
+                            style={{
+                              backgroundColor: cb.source === 'lead' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(6, 182, 212, 0.14)',
+                              color: cb.source === 'lead' ? '#059669' : '#0891b2',
+                              fontSize: '0.67rem',
+                              padding: '2px 7px',
+                              fontWeight: 800,
+                            }}
+                          >
+                            {cb.source === 'lead' ? 'Leads Follow Up' : 'Workflow Follow Up'}
+                          </span>
+                          {cb.disposition === 'Lead' && (
+                            <span className="badge badge-success" style={{ fontSize: '0.67rem', padding: '2px 7px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <Award size={11} /> ₹{cb.leadAmount?.toLocaleString()}
+                            </span>
+                          )}
+                          {cb.status && (
+                            <span className="badge" style={{ backgroundColor: 'var(--primary-light)', color: 'var(--primary)', fontSize: '0.67rem', padding: '2px 7px', fontWeight: 700 }}>
+                              {cb.status}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="excel-date-cell">
+                        <div className="excel-date-wrapper">
+                          <span className="excel-date-day" style={today ? { color: 'var(--primary)', fontWeight: 800 } : isPast ? { color: '#b45309', fontWeight: 800 } : undefined}>
+                            {today ? 'DUE TODAY' : isPast ? `DUE · ${day} ${month}` : `${day} ${month}${year ? ' ' + year : ''}`}
+                          </span>
+                          <span className="excel-date-time">{time}</span>
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="excel-remarks-cell" title={cleanRemark || 'No remarks'}>
+                          {cleanRemark || '—'}
+                        </div>
+                      </td>
+
+                      <td className="excel-actions-cell">
+                        <div className="excel-actions-wrapper">
+                          {user?.role === 'agent' && (
+                            <button
+                              className="excel-action-btn call-btn"
+                              onClick={() => handleContactNow(cb)}
+                              title="Add to Workflow"
+                              style={{ width: 'auto', padding: '0 10px', gap: 4, fontSize: '0.72rem', fontWeight: 700 }}
+                            >
+                              <span>Workflow</span>
+                              <ChevronRight size={13} />
+                            </button>
+                          )}
+                          {user?.role === 'admin' && (
+                            <button
+                              className="excel-action-btn"
+                              onClick={() => handleDelete(cb._id)}
+                              title="Delete Callback"
+                              style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.25)' }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

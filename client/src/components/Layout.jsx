@@ -49,9 +49,8 @@ const Layout = () => {
         }}
       >
         {/* ── Page content ── */}
-        <main className="layout-content">
-          {/* Floating top-right Notification Bell (and mobile menu toggle) without any top bar */}
-          <div className="floating-top-actions">
+        <header className="pinned-page-topbar">
+          <div className="pinned-page-topbar-left">
             <button
               className="btn btn-ghost btn-icon topbar-hamburger"
               onClick={() => setSidebarOpen(true)}
@@ -59,11 +58,18 @@ const Layout = () => {
             >
               <Menu className="hamburger-icon-responsive" />
             </button>
-            <div className="floating-bell-wrap">
+            <div id="pinned-page-title-slot" className="pinned-page-title-slot" />
+          </div>
+
+          <div className="pinned-page-topbar-right">
+            <div id="pinned-page-actions-slot" className="pinned-page-actions-slot" />
+            <div className="pinned-bell-wrap">
               <NotificationBell />
             </div>
           </div>
+        </header>
 
+        <main className="layout-content">
           <div className="layout-content-inner animate-fade-up">
             <Outlet />
           </div>
@@ -114,29 +120,84 @@ const Layout = () => {
           }
         }
 
-        /* ── Floating Top Actions (no topbar background or strip) ── */
-        .floating-top-actions {
-          position: sticky;
-          top: 0;
+        /* ── Pinned Page Header Row (stays fixed above scroll area, no dark bar) ── */
+        .pinned-page-topbar {
+          flex-shrink: 0;
           z-index: 1000;
           display: flex;
           align-items: center;
-          justify-content: flex-end;
-          padding: 14px var(--page-px) 0;
+          justify-content: space-between;
+          gap: 14px;
+          flex-wrap: wrap;
+          padding: 14px var(--page-px) 10px;
           background: transparent;
-          pointer-events: none;
         }
-        .floating-bell-wrap {
-          pointer-events: auto;
+        .pinned-page-topbar-left {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex: 1 1 220px;
+          min-width: 0;
+        }
+        .pinned-page-title-slot {
+          flex: 1;
+          min-width: 0;
+        }
+        .pinned-title-block {
+          min-width: 0;
+        }
+        .pinned-title-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        .pinned-page-title {
+          font-size: var(--h1);
+          font-weight: 900;
+          color: var(--text-primary);
+          margin: 0;
+          letter-spacing: -0.03em;
+          line-height: 1.15;
+        }
+        .pinned-page-subtitle {
+          font-size: 0.8rem;
+          color: var(--text-muted);
+          margin: 2px 0 0;
+          font-weight: 500;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .pinned-page-topbar-right {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+          flex-shrink: 0;
+        }
+        .pinned-page-actions-slot,
+        .pinned-actions-row {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        .pinned-bell-wrap {
+          display: flex;
+          align-items: center;
+          flex-shrink: 0;
         }
 
         .topbar-hamburger {
           display: none;
-          pointer-events: auto;
           background: rgba(255, 255, 255, 0.92) !important;
           border: 1px solid rgba(37, 99, 235, 0.18) !important;
           box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
           color: #0f172a !important;
+          flex-shrink: 0;
         }
         .topbar-hamburger:hover {
           background: #ffffff !important;
@@ -144,13 +205,14 @@ const Layout = () => {
         }
         .hamburger-icon-responsive { width: 22px; height: 22px; color: #0f172a; }
         @media (max-width: 1024px) {
-          .floating-top-actions { justify-content: space-between; }
           .topbar-hamburger { display: flex; }
         }
         @media (max-width: 640px) {
-          .floating-top-actions { padding: 12px 16px 0; }
-          .topbar-hamburger { width: 44px!important; height: 44px!important; }
-          .hamburger-icon-responsive { width: 26px!important; height: 26px!important; }
+          .pinned-page-topbar { padding: 12px 16px 8px; gap: 10px; }
+          .pinned-page-topbar-left { flex: 1 1 auto; }
+          .pinned-page-subtitle { white-space: normal; font-size: 0.75rem; }
+          .topbar-hamburger { width: 42px!important; height: 42px!important; }
+          .hamburger-icon-responsive { width: 24px!important; height: 24px!important; }
         }
 
         /* ── Content area ── */
@@ -166,7 +228,7 @@ const Layout = () => {
         .layout-content-inner {
           max-width: 1600px;
           margin: 0 auto;
-          padding: 8px var(--page-px) var(--page-py);
+          padding: 6px var(--page-px) var(--page-py);
           animation: revealUp var(--t-slow) var(--ease) forwards;
         }
 

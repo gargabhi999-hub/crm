@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../utils/api';
 import { useSocket } from '../contexts/SocketContext';
 import { Users as UsersIcon, Plus, Edit2, Shield, UserCheck, Search, X, Trash2, Eye, EyeOff, Copy, Check, Building2 } from 'lucide-react';
+import PageHeader from '../components/PageHeader';
 
 const Users = () => {
   const { user }   = useAuth();
@@ -298,33 +299,23 @@ const Users = () => {
 
   return (
     <div>
-      {/* Header */}
-      <div className="page-header" style={{ marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontSize: 'var(--h1)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <UsersIcon size={20} color="var(--primary)" /> User Management
-          </h1>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            {isSuperAdmin
-              ? 'Manage all companies, admins, team leads, agents and inspect account passwords'
-              : isTl
-              ? 'View team leads and agents in your organization'
-              : 'Manage team leads and agents within your organization'}
-          </p>
-        </div>
-        <div>
-          {isSuperAdmin && (
-            <button className="btn btn-danger" onClick={handleWipeUsers} style={{ padding: '10px 20px', marginRight: '10px' }}>
-              <Trash2 size={16} /> Wipe All Users
-            </button>
-          )}
-          {(isSuperAdmin || isAdmin) && (
-            <button id="add-user-btn" className="btn btn-primary" onClick={() => openModal()} style={{ padding: '10px 20px' }}>
-              <Plus size={16} /> {isSuperAdmin ? 'Add Admin' : 'Add User'}
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="User Management"
+        actions={
+          <>
+            {isSuperAdmin && (
+              <button className="btn btn-danger" onClick={handleWipeUsers} style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
+                <Trash2 size={15} /> Wipe All Users
+              </button>
+            )}
+            {(isSuperAdmin || isAdmin) && (
+              <button id="add-user-btn" className="btn btn-primary" onClick={() => openModal()} style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
+                <Plus size={15} /> {isSuperAdmin ? 'Add Admin' : 'Add User'}
+              </button>
+            )}
+          </>
+        }
+      />
 
       <div className="grid-stats" style={{ marginBottom: 20 }}>
         {loading ? (

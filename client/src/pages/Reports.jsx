@@ -12,6 +12,7 @@ import {
   Star, PhoneCall, Database, ShieldAlert, ArrowUpRight,
   TrendingUp, Activity, Eye, Search
 } from 'lucide-react';
+import PageHeader from '../components/PageHeader';
 
 const PALETTE = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444', '#14b8a6'];
 
@@ -306,41 +307,33 @@ const Reports = () => {
 
   return (
     <div className="animate-fade-in" style={{ paddingBottom: 40 }}>
-      {/* ──────────────── Top Header ──────────────── */}
-      <div className="page-header" style={{ marginBottom: 20 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: 'var(--h1, 1.6rem)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-              <BarChart2 size={24} color="var(--primary)" /> Reporting & Data Export
-            </h1>
-            {user?.role === 'admin' && (
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '4px 12px', borderRadius: 20,
-                background: 'rgba(99, 102, 241, 0.12)', border: '1px solid rgba(99, 102, 241, 0.25)',
-                color: 'var(--primary)', fontSize: '0.78rem', fontWeight: 700
-              }}>
-                <Building size={14} /> Company: {user?.name || 'My Organization'}
-              </span>
-            )}
-          </div>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            Generate, preview, and download comprehensive real-time CRM reports across all leads, conversions, contacts, appointments, and agent activity.
-          </p>
-        </div>
-
-        {/* Global Wipe for Superadmin */}
-        {user?.role === 'superadmin' && (
-          <button
-            onClick={handleGlobalWipe}
-            className="btn btn-danger"
-            style={{ height: 36, padding: '0 12px', fontSize: '0.8rem' }}
-            title="Emergency System Wipe"
-          >
-            <Trash2 size={14} /> <span className="hide-mobile">Global System Wipe</span>
-          </button>
-        )}
-      </div>
+      <PageHeader
+        title="Reporting & Data Export"
+        badge={
+          user?.role === 'admin' ? (
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              padding: '4px 12px', borderRadius: 20,
+              background: 'rgba(99, 102, 241, 0.12)', border: '1px solid rgba(99, 102, 241, 0.25)',
+              color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 700
+            }}>
+              <Building size={13} /> Company: {user?.name || 'My Organization'}
+            </span>
+          ) : null
+        }
+        actions={
+          user?.role === 'superadmin' ? (
+            <button
+              onClick={handleGlobalWipe}
+              className="btn btn-danger"
+              style={{ height: 36, padding: '0 12px', fontSize: '0.8rem' }}
+              title="Emergency System Wipe"
+            >
+              <Trash2 size={14} /> <span className="hide-mobile">Global System Wipe</span>
+            </button>
+          ) : null
+        }
+      />
 
       {/* ──────────────── Filter & Control Console ──────────────── */}
       <div className="glass-panel" style={{ padding: 18, marginBottom: 20 }}>

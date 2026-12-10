@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../utils/api';
 import { UploadCloud, FileSpreadsheet, Trash2, Download, Share2, X, CheckCircle2, Star, Square, CheckSquare, AlertCircle } from 'lucide-react';
+import PageHeader from '../components/PageHeader';
 
 const Upload = () => {
   const { user }   = useAuth();
@@ -189,31 +190,26 @@ const Upload = () => {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title" style={{ fontSize: 'var(--h1)' }}>
-            <UploadCloud size={24} style={{ color: 'var(--primary)' }} /> Data Import
-          </h1>
-          <p className="page-subtitle">Upload CSV/Excel contacts and assign them to agents in real-time</p>
-        </div>
-        <div>
-          {user?.role === 'superadmin' && (
-            <button className="btn btn-danger" onClick={handleWipeBatches} style={{ padding: '10px 20px' }}>
-              <Trash2 size={16} /> Wipe All Uploads
+      <PageHeader
+        title="Data Import"
+        actions={
+          user?.role === 'superadmin' ? (
+            <button className="btn btn-danger" onClick={handleWipeBatches} style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
+              <Trash2 size={15} /> Wipe All Uploads
             </button>
-          )}
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
       <div className="upload-grid">
-        {/* Upload form */}
-        <div className="glass-panel" style={{ padding: 'var(--card-p)' }}>
-          <h2 style={{ fontSize: '0.9rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
+        {/* Upload form — fixed on desktop viewport */}
+        <div className="glass-panel upload-panel-fixed upload-new-panel">
+          <h2 style={{ fontSize: '0.88rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
             <FileSpreadsheet size={15} style={{ color: 'var(--primary)' }} /> New Upload
           </h2>
 
           {user?.role === 'superadmin' && (
-            <div className="input-group">
+            <div className="input-group upload-input-group">
               <label>Filter Company (Admin)</label>
               <select
                 className="input-field"
@@ -231,7 +227,7 @@ const Upload = () => {
             </div>
           )}
 
-          <div className="input-group">
+          <div className="input-group upload-input-group">
             <label>Assign to Agent *</label>
             <select className="input-field" value={selectedAgent} onChange={e => setSelectedAgent(e.target.value)}>
               <option value="">-- Select Agent --</option>
@@ -240,7 +236,7 @@ const Upload = () => {
             </select>
           </div>
 
-          <div className="input-group">
+          <div className="input-group upload-input-group">
             <label>Batch Name (Optional)</label>
             <input type="text" className="input-field" placeholder="e.g. Q3 Premium Leads" value={batchName} onChange={e => setBatchName(e.target.value)} />
           </div>
@@ -256,13 +252,13 @@ const Upload = () => {
           >
             {file ? (
               <>
-                <CheckCircle2 size={36} style={{ color: 'var(--success)', marginBottom: 10 }} />
-                <div style={{ fontWeight: 700, color: 'var(--success)', marginBottom: 4 }}>{file.name}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{(file.size / 1024).toFixed(1)} KB</div>
+                <CheckCircle2 size={30} style={{ color: 'var(--success)', marginBottom: 6 }} />
+                <div style={{ fontWeight: 700, color: 'var(--success)', marginBottom: 2, fontSize: '0.86rem' }}>{file.name}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{(file.size / 1024).toFixed(1)} KB</div>
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ marginTop: 10, fontSize: '0.75rem', padding: '4px 10px' }}
+                  style={{ marginTop: 6, fontSize: '0.74rem', padding: '4px 10px' }}
                   onClick={e => { e.stopPropagation(); setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
                 >
                   Remove
@@ -270,30 +266,30 @@ const Upload = () => {
               </>
             ) : (
               <>
-                <UploadCloud size={36} style={{ color: isDragging ? 'var(--primary)' : 'var(--text-muted)', marginBottom: 10 }} />
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>{isDragging ? 'Drop to upload' : 'Drag & drop or click to browse'}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>CSV or Excel files · Max 10MB</div>
+                <UploadCloud size={30} style={{ color: isDragging ? 'var(--primary)' : 'var(--text-muted)', marginBottom: 6 }} />
+                <div style={{ fontWeight: 600, marginBottom: 2, fontSize: '0.88rem' }}>{isDragging ? 'Drop to upload' : 'Drag & drop or click to browse'}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>CSV or Excel files · Max 10MB</div>
               </>
             )}
           </div>
           <input type="file" ref={fileInputRef} style={{ display: 'none' }} accept=".csv,.xlsx,.xls" onChange={handleFileChange} />
 
-          <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
             <input 
               type="checkbox" 
               id="isLeadUpload" 
               checked={isLeadUpload} 
               onChange={e => setIsLeadUpload(e.target.checked)} 
-              style={{ width: 18, height: 18, accentColor: 'var(--primary)', cursor: 'pointer' }}
+              style={{ width: 17, height: 17, accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
             />
-            <label htmlFor="isLeadUpload" style={{ fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', color: 'var(--text-primary)' }}>
+            <label htmlFor="isLeadUpload" style={{ fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', color: 'var(--text-primary)', lineHeight: 1.3 }}>
               Upload directly as Leads (bypasses workflow queue)
             </label>
           </div>
 
           <button
             className="btn btn-primary"
-            style={{ width: '100%', marginTop: 18, height: 46 }}
+            style={{ width: '100%', marginTop: 14, height: 42 }}
             onClick={handleUpload}
             disabled={isUploading || !file || !selectedAgent}
           >
@@ -303,24 +299,24 @@ const Upload = () => {
             }
           </button>
 
-          <div style={{ marginTop: 24, borderTop: '1px dashed var(--border)', paddingTop: 16 }}>
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 12, textAlign: 'center' }}>
+          <div style={{ marginTop: 16, borderTop: '1px dashed var(--border)', paddingTop: 12 }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10, textAlign: 'center' }}>
               Download Sample Templates
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10, width: '100%' }}>
-              <button className="btn btn-outline" style={{ padding: '10px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'center' }} onClick={() => downloadTemplate('csv', 'contacts')}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, width: '100%' }}>
+              <button className="btn btn-outline" style={{ padding: '8px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }} onClick={() => downloadTemplate('csv', 'contacts')}>
                 <Download size={14} style={{ color: 'var(--primary)' }} />
                 <span>CSV Template</span>
               </button>
-              <button className="btn btn-outline" style={{ padding: '10px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'center' }} onClick={() => downloadTemplate('xlsx', 'contacts')}>
+              <button className="btn btn-outline" style={{ padding: '8px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }} onClick={() => downloadTemplate('xlsx', 'contacts')}>
                 <FileSpreadsheet size={14} style={{ color: 'var(--success)' }} />
                 <span>Excel Template</span>
               </button>
-              <button className="btn btn-outline" style={{ padding: '10px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'center', border: '1px solid #10b981', background: 'rgba(16,185,129,0.05)' }} onClick={() => downloadTemplate('csv', 'leads')}>
+              <button className="btn btn-outline" style={{ padding: '8px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center', border: '1px solid #10b981', background: 'rgba(16,185,129,0.05)' }} onClick={() => downloadTemplate('csv', 'leads')}>
                 <Download size={14} style={{ color: '#10b981' }} />
                 <span style={{ color: '#10b981', fontWeight: 700 }}>Leads CSV</span>
               </button>
-              <button className="btn btn-outline" style={{ padding: '10px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'center', border: '1px solid #10b981', background: 'rgba(16,185,129,0.05)' }} onClick={() => downloadTemplate('xlsx', 'leads')}>
+              <button className="btn btn-outline" style={{ padding: '8px 6px', fontSize: '0.68rem', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center', border: '1px solid #10b981', background: 'rgba(16,185,129,0.05)' }} onClick={() => downloadTemplate('xlsx', 'leads')}>
                 <Star size={14} style={{ color: '#10b981' }} />
                 <span style={{ color: '#10b981', fontWeight: 700 }}>Leads Excel</span>
               </button>
@@ -328,12 +324,14 @@ const Upload = () => {
           </div>
         </div>
 
-        {/* Batch history */}
-        <div className="glass-panel" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '18px 22px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+        {/* Batch history — fixed panel, only inner table rows scroll */}
+        <div className="glass-panel upload-panel-fixed upload-history-panel">
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, flexShrink: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <h2 style={{ fontSize: '0.9rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', margin: 0 }}>Upload History</h2>
-              <span className="badge badge-primary">{batches.length} Batches</span>
+              <h2 style={{ fontSize: '0.88rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', margin: 0 }}>Upload History</h2>
+              {user?.role === 'superadmin' && (
+                <span className="badge badge-primary">{batches.length} Batches</span>
+              )}
             </div>
             
             {user?.role === 'admin' && batches.length > 0 && (
@@ -350,8 +348,8 @@ const Upload = () => {
               </div>
             )}
           </div>
-          <div className="table-responsive">
-            <table className="crm-table">
+          <div className="table-responsive upload-history-scroll">
+            <table className="crm-table upload-history-table">
               <thead>
                 <tr>
                   {user?.role === 'admin' && <th style={{ width: 40 }}></th>}
@@ -527,22 +525,70 @@ const Upload = () => {
       <style>{`
         .upload-grid {
           display: grid;
-          grid-template-columns: 340px 1fr;
+          grid-template-columns: 350px 1fr;
           gap: var(--gap);
-          align-items: start;
+          align-items: stretch;
+          height: calc(100vh - 96px);
+          min-height: 460px;
+        }
+        .upload-panel-fixed:hover {
+          transform: none;
+        }
+        .upload-new-panel {
+          padding: 16px 18px;
+          height: 100%;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+        }
+        .upload-input-group {
+          margin-bottom: 10px;
+        }
+        .upload-history-panel {
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        }
+        .upload-history-scroll {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          overflow-x: auto;
+          border-radius: 0;
+        }
+        .upload-history-table thead th {
+          position: sticky;
+          top: 0;
+          z-index: 5;
+          background: var(--bg-surface-2);
+          box-shadow: inset 0 -1px 0 var(--border);
         }
         @media (max-width: 1024px) {
-          .upload-grid { grid-template-columns: 1fr; }
+          .upload-grid {
+            grid-template-columns: 1fr;
+            height: auto;
+          }
+          .upload-new-panel {
+            height: auto;
+            overflow-y: visible;
+          }
+          .upload-history-panel {
+            height: auto;
+          }
+          .upload-history-scroll {
+            max-height: 460px;
+          }
         }
         .dropzone {
           border: 2px dashed;
           border-radius: var(--r-lg);
-          padding: 36px 24px;
+          padding: 20px 16px;
           text-align: center;
           cursor: pointer;
           transition: all var(--t-base);
           background: var(--bg-surface-2);
-          margin-top: 4px;
+          margin-top: 2px;
         }
         .dropzone:hover { border-color: var(--primary); background: var(--bg-surface-hover); }
         .selected-row { background-color: var(--primary-light-alpha) !important; }

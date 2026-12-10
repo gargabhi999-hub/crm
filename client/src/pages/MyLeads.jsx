@@ -11,6 +11,7 @@ import CharityConfirmModal from '../components/CharityConfirmModal';
 import WhatsAppIcon from '../components/WhatsAppIcon';
 import CreateLeadModal from '../components/CreateLeadModal';
 import LeadDetailModal from '../components/LeadDetailModal';
+import PageHeader from '../components/PageHeader';
 import './SuperAdminDashboard.css';
 import './MyLeads.css';
 
@@ -1135,49 +1136,40 @@ const MyLeads = () => {
 
   return (
     <div className="animate-fade-in leads-page-container">
-      {/* ── HEADER ── */}
-      <div className="leads-page-header">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <Award size={20} color="var(--primary)" />
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 900, margin: 0 }}>My Leads</h1>
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', margin: 0 }}>
-            Track and manage your successful conversions
-          </p>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-            <button 
-              className="btn btn-primary" 
+      <PageHeader
+        title="My Leads"
+        badge={
+          user?.role === 'superadmin' ? (
+            <span className="badge badge-primary" style={{ padding: '4px 10px', fontSize: '0.75rem' }}>
+              {stats?.allLeads ?? stats?.allLeadsCount ?? rawLeads.length} Leads
+            </span>
+          ) : null
+        }
+        actions={
+          <>
+            <button
+              className="btn btn-primary"
               onClick={() => {
                 saveScrollPosition();
                 setShowCreateModal(true);
               }}
-              style={{ padding: '6px 14px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 6 }}
+              style={{ padding: '7px 14px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 6 }}
             >
-              <Plus size={16} /> Create Lead
+              <Plus size={15} /> Create Lead
             </button>
-            <span className="badge badge-primary" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
-              {stats?.allLeads ?? stats?.allLeadsCount ?? rawLeads.length} Leads
-            </span>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          {(user?.role === 'admin' || user?.role === 'superadmin') && (
-            <>
-              {selectedIds.length > 0 ? (
-                <button className="btn btn-danger animate-scale-up" onClick={handleBulkDelete} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Trash2 size={16} /> Delete Selected ({selectedIds.length})
-                </button>
-              ) : (
-                <button className="btn btn-outline" onClick={handleWipeLeads} style={{ color: 'var(--danger)', borderColor: 'rgba(239,68,68,0.3)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Trash2 size={16} /> Wipe All Leads
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+            {(user?.role === 'admin' || user?.role === 'superadmin') && selectedIds.length > 0 && (
+              <button className="btn btn-danger animate-scale-up" onClick={handleBulkDelete} style={{ padding: '7px 14px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Trash2 size={15} /> Delete Selected ({selectedIds.length})
+              </button>
+            )}
+            {user?.role === 'superadmin' && selectedIds.length === 0 && (
+              <button className="btn btn-outline" onClick={handleWipeLeads} style={{ padding: '7px 14px', fontSize: '0.8rem', color: 'var(--danger)', borderColor: 'rgba(239,68,68,0.3)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Trash2 size={15} /> Wipe All Leads
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* ── STATS ROW (Single Line Compact Grid) ── */}
       <div className="leads-stats-row">

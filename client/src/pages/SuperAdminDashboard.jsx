@@ -13,6 +13,7 @@ import {
   LineChart, Line, AreaChart, Area
 } from 'recharts';
 import './SuperAdminDashboard.css';
+import PageHeader from '../components/PageHeader';
 
 /* ─────────────────────────────────────────
    SUPER SKELETON
@@ -139,29 +140,20 @@ const SuperAdminDashboard = () => {
 
   return (
     <div className="sa-dashboard-container">
-      {/* ── HEADER ── */}
-      <div className="sa-header">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-            <div className="sa-icon-box">
-              <Activity size={16} color="#fff" strokeWidth={2.5} />
-            </div>
-            <h1 className="sa-title">Command Center</h1>
-          </div>
-          <p className="sa-subtitle">
-            Welcome back, <strong>{user?.name}</strong>. Here's what's happening today.
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: 12 }}>
-          <button onClick={handleGlobalWipe} className="sa-btn sa-btn-danger">
-            <Trash2 size={14} /> Wipe System
-          </button>
-          <button onClick={() => fetchData(true)} disabled={refreshing || loading} className="sa-btn sa-btn-primary">
-            <RefreshCw size={14} className={refreshing ? 'sa-spin' : ''} />
-            Refresh
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Command Center"
+        actions={
+          <>
+            <button onClick={handleGlobalWipe} className="sa-btn sa-btn-danger">
+              <Trash2 size={14} /> Wipe System
+            </button>
+            <button onClick={() => fetchData(true)} disabled={refreshing || loading} className="sa-btn sa-btn-primary">
+              <RefreshCw size={14} className={refreshing ? 'sa-spin' : ''} />
+              Refresh
+            </button>
+          </>
+        }
+      />
 
       {loading ? (
         <div className="sa-main-content">

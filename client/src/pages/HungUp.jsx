@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../utils/api';
 import { PhoneOff, Search, PhoneCall, Calendar, Trash2 } from 'lucide-react';
+import PageHeader from '../components/PageHeader';
 
 
 const HungUp = () => {
@@ -72,24 +73,21 @@ const HungUp = () => {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title" style={{ fontSize: 'var(--h1)' }}>
-            <PhoneOff size={24} style={{ color: 'var(--danger)' }} /> Unanswered & Hung Up
-          </h1>
-          <p className="page-subtitle">Contacts removed from workflow after 3 unsuccessful attempts</p>
-        </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {user?.role === 'superadmin' && (
-            <button className="btn btn-danger" onClick={handleWipeHungUp} style={{ fontSize: '0.75rem', padding: '6px 12px' }}>
-              <Trash2 size={14} /> Wipe Failed Calls
-            </button>
-          )}
-          <span className="badge badge-danger" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
-            {filtered.length} Contacts
-          </span>
-        </div>
-      </div>
+      <PageHeader
+        title="Unanswered & Hung Up"
+        actions={
+          user?.role === 'superadmin' ? (
+            <>
+              <button className="btn btn-danger" onClick={handleWipeHungUp} style={{ fontSize: '0.78rem', padding: '7px 12px' }}>
+                <Trash2 size={14} /> Wipe Failed Calls
+              </button>
+              <span className="badge badge-danger" style={{ padding: '7px 14px', fontSize: '0.8rem' }}>
+                {filtered.length} Contacts
+              </span>
+            </>
+          ) : null
+        }
+      />
 
       {/* Search */}
       <div className="glass-panel" style={{ marginBottom: 'var(--gap)', padding: '12px 18px' }}>

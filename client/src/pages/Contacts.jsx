@@ -7,6 +7,7 @@ import {
   Database, Search, PhoneCall, Check, X, Calendar,
   Star, Clock, Plus, Trash2, Filter, TrendingUp, Lock, CheckSquare, Square
 } from 'lucide-react';
+import PageHeader from '../components/PageHeader';
 
 const DISPS = [
   { key: 'Lead',            label: 'Lead',              color: '#10b981' },
@@ -300,40 +301,41 @@ const Contacts = ({ filterType }) => {
   };
 
   const pageInfo = {
-    leads:        { title: 'Leads',         icon: <Star size={22} style={{ color: '#10b981' }} /> },
-    appointments: { title: 'Appointments',  icon: <Calendar size={22} style={{ color: '#8b5cf6' }} /> },
-    workflow:     { title: 'Workflow Queue', icon: <Clock size={22} style={{ color: '#f59e0b' }} /> },
-    all:          { title: 'All Contacts',  icon: <Database size={22} style={{ color: 'var(--primary)' }} /> },
+    leads:        { title: 'Leads' },
+    appointments: { title: 'Appointments' },
+    workflow:     { title: 'Workflow Queue' },
+    all:          { title: 'All Contacts' },
   };
-  const { title, icon } = pageInfo[filterType] || pageInfo.all;
+  const { title } = pageInfo[filterType] || pageInfo.all;
 
   return (
     <div className="animate-fade-in">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title" style={{ fontSize: 'var(--h1)' }}>{icon} {title}</h1>
-          <p className="page-subtitle">{filterType === 'workflow' ? 'Your pending contacts to call' : `Manage and view your ${title.toLowerCase()}`}</p>
-        </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          {user?.role === 'superadmin' && (!filterType || filterType === 'all') && (
-            <button className="btn btn-danger" onClick={handleWipeContacts} style={{ padding: '7px 14px', fontSize: '0.8rem' }}>
-              <Trash2 size={15} /> Wipe All Contacts
-            </button>
-          )}
-          {(user?.role === 'admin' || user?.role === 'superadmin') && (
-            <button className="btn btn-outline" onClick={toggleSelectAll} style={{ padding: '7px 14px', fontSize: '0.8rem' }}>
-              {selectedIds.length === filtered.length ? <CheckSquare size={15} /> : <Square size={15} />} 
-              {selectedIds.length === filtered.length ? 'Deselect All' : 'Select All'}
-            </button>
-          )}
-          {selectedIds.length > 0 && (user?.role === 'admin' || user?.role === 'superadmin') && (
-            <button className="btn btn-danger" onClick={handleBulkDelete} style={{ boxShadow: '0 4px 12px rgba(239,68,68,0.3)' }}>
-              <Trash2 size={15} /> Delete Selected ({selectedIds.length})
-            </button>
-          )}
-          <span className="badge badge-primary" style={{ padding: '7px 14px', fontSize: '0.8rem' }}>{totalRecords} Records</span>
-        </div>
-      </div>
+      <PageHeader
+        title={title}
+        actions={
+          <>
+            {user?.role === 'superadmin' && (!filterType || filterType === 'all') && (
+              <button className="btn btn-danger" onClick={handleWipeContacts} style={{ padding: '7px 14px', fontSize: '0.8rem' }}>
+                <Trash2 size={15} /> Wipe All Contacts
+              </button>
+            )}
+            {(user?.role === 'admin' || user?.role === 'superadmin') && (
+              <button className="btn btn-outline" onClick={toggleSelectAll} style={{ padding: '7px 14px', fontSize: '0.8rem' }}>
+                {selectedIds.length === filtered.length ? <CheckSquare size={15} /> : <Square size={15} />}
+                {selectedIds.length === filtered.length ? 'Deselect All' : 'Select All'}
+              </button>
+            )}
+            {selectedIds.length > 0 && (user?.role === 'admin' || user?.role === 'superadmin') && (
+              <button className="btn btn-danger" onClick={handleBulkDelete} style={{ boxShadow: '0 4px 12px rgba(239,68,68,0.3)' }}>
+                <Trash2 size={15} /> Delete Selected ({selectedIds.length})
+              </button>
+            )}
+            {user?.role === 'superadmin' && (
+              <span className="badge badge-primary" style={{ padding: '7px 14px', fontSize: '0.8rem' }}>{totalRecords} Records</span>
+            )}
+          </>
+        }
+      />
 
       {filterType === 'leads' && (
         <div className="glass-panel" style={{ marginBottom: 'var(--gap)', padding: 'var(--card-p)', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 20, flexWrap: 'wrap', boxShadow: '0 10px 30px rgba(16,185,129,0.25)' }}>

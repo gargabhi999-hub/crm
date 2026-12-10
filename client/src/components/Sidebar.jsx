@@ -1,16 +1,14 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import ChangePasswordModal from './ChangePasswordModal';
 import {
   LayoutDashboard, Users, Upload, Database, Star, Calendar,
-  LogOut, PhoneCall, BarChart2, PhoneOff, Clock, X, Activity, KeyRound
+  LogOut, PhoneCall, BarChart2, PhoneOff, Clock, X, Activity
 } from 'lucide-react';
 
 const Sidebar = ({ isOpen, onClose }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [changePassOpen, setChangePassOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const role = user?.role || 'agent';
 
@@ -200,7 +198,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           })}
         </nav>
 
-        {/* Change Password & Logout Buttons */}
+        {/* Logout Button */}
         <div
           style={{
             padding: expanded ? '14px 16px' : '14px 10px',
@@ -211,30 +209,6 @@ const Sidebar = ({ isOpen, onClose }) => {
             gap: 8,
           }}
         >
-          <button
-            onClick={() => setChangePassOpen(true)}
-            title={!expanded ? 'Change Password' : undefined}
-            style={{
-              width: expanded ? '100%' : 44,
-              height: 40,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: expanded ? 10 : 0,
-              padding: expanded ? '0 12px' : 0,
-              borderRadius: '10px',
-              background: 'rgba(255, 255, 255, 0.10)',
-              color: '#f1f5f9',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <KeyRound size={16} style={{ flexShrink: 0 }} />
-            {expanded && <span>Change Password</span>}
-          </button>
           <button
             onClick={handleLogout}
             title={!expanded ? 'Logout' : undefined}
@@ -261,7 +235,6 @@ const Sidebar = ({ isOpen, onClose }) => {
           </button>
         </div>
       </aside>
-      <ChangePasswordModal isOpen={changePassOpen} onClose={() => setChangePassOpen(false)} />
 
       <style>{`
         .simple-nav-scroll::-webkit-scrollbar {
