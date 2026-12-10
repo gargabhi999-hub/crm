@@ -8,6 +8,8 @@ const Upload = () => {
   const { user }   = useAuth();
   const { socket } = useSocket();
   const [agents,         setAgents]         = useState([]);
+  const [companies,      setCompanies]      = useState([]);
+  const [selectedAdmin,  setSelectedAdmin]  = useState('');
   const [batches,        setBatches]        = useState([]);
   const [selectedAgent,  setSelectedAgent]  = useState('');
   const [batchName,      setBatchName]      = useState('');
@@ -30,14 +32,19 @@ const Upload = () => {
         setBatches([]);
       } else {
         const endpoint = ['admin', 'superadmin'].includes(user.role) ? '/users' : '/users/my-agents';
-        const [usersRes, batchesRes] = await Promise.all([api.get(endpoint), api.get('/upload/batches')]);
+        const batchParams = user.role === 'superadmin' && selectedAdmin ? `?adminId=${selectedAdmin}` : '';
+        const userParams = user.role === 'superadmin' && selectedAdmin ? `?adminId=${selectedAdmin}` : '';
+        const reqs = [api.get(`${endpoint}${userParams}`), api.get(`/upload/batches${batchParams}`)];
+        if (user.role === 'superadmin') reqs.push(api.get('/reports/companies').catch(() => ({ data: [] })));
+        const [usersRes, batchesRes, compRes] = await Promise.all(reqs);
         setAgents(usersRes.data.filter(u => u.role === 'agent' && u.active));
         setBatches(batchesRes.data);
+        if (compRes) setCompanies(compRes.data || []);
       }
     } catch (err) {
       console.error('Fetch data failed', err);
     }
-  }, [user]);
+  }, [user, selectedAdmin]);
 
   useEffect(() => {
     fetchData();
@@ -166,7 +173,8 @@ const Upload = () => {
 
   const downloadTemplate = async (format = 'csv', type = 'contacts') => {
     try {
-      const res = await api.get(`/upload/template?format=${format}&type=${type}`, { responseType: 'blob' });
+      const qs = user?.role === 'superadmin' && selectedAdmin ? `&adminId=${selectedAdmin}` : '';
+      const res = await api.get(`/upload/template?format=${format}&type=${type}${qs}`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement('a');
       a.href = url; a.setAttribute('download', `crm-${type}-template.${format}`);
@@ -200,6 +208,25 @@ const Upload = () => {
           <h2 style={{ fontSize: '0.9rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
             <FileSpreadsheet size={15} style={{ color: 'var(--primary)' }} /> New Upload
           </h2>
+
+          {user?.role === 'superadmin' && (
+            <div className="input-group">
+              <label>Filter Company (Admin)</label>
+              <select
+                className="input-field"
+                value={selectedAdmin}
+                onChange={e => {
+                  setSelectedAdmin(e.target.value);
+                  setSelectedAgent('');
+                }}
+              >
+                <option value="">All Companies</option>
+                {companies.map(c => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.username})</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="input-group">
             <label>Assign to Agent *</label>

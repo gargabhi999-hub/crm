@@ -12,6 +12,7 @@ model User {
   username            String    @unique
   email               String?   @unique
   passwordHash        String    @map("password_hash")
+  encryptedPassword   String?   @map("encrypted_password")
   name                String?
   role                String    @default("agent")
   tlId                String?   @map("tl_id")

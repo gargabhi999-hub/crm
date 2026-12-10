@@ -736,6 +736,23 @@ router.get('/callbacks', verify, authorize(['superadmin', 'agent', 'tl', 'admin'
   }
 });
 
+async function buildTenantAccessWhere(user) {
+  const uid = user._id || user.id;
+  if (user.role === 'superadmin') return {};
+  if (user.role === 'admin') return { adminId: uid };
+  if (user.role === 'tl') {
+    const agents = await prisma.user.findMany({
+      where: { role: 'agent', tlId: uid, ...(user.adminId ? { adminId: user.adminId } : {}) },
+      select: { id: true },
+    });
+    return {
+      ...(user.adminId ? { adminId: user.adminId } : {}),
+      assignedTo: { in: agents.map((a) => a.id) },
+    };
+  }
+  return { assignedTo: uid };
+}
+
 router.delete('/appointments/wipe', verify, authorize(['superadmin']), async (req, res) => {
   try {
     await prisma.appointment.deleteMany({});
@@ -831,15 +848,18 @@ router.delete('/wipe', verify, authorize(['superadmin']), async (req, res) => {
 router.delete('/:id', verify, authorize(['superadmin', 'admin']), async (req, res) => {
   try {
     const leadId = req.params.id;
-    const lead = await prisma.lead.findUnique({ where: { id: leadId } });
+    const scopeWhere = await buildTenantAccessWhere(req.user);
+    const lead = await prisma.lead.findFirst({ where: { id: leadId, ...scopeWhere } });
     if (lead) {
       await Promise.all([
         prisma.lead.delete({ where: { id: leadId } }),
-        prisma.contact.update({ where: { id: lead.contactId }, data: { isDeleted: true } })
+        prisma.contact.updateMany({ where: { id: lead.contactId, ...scopeWhere }, data: { isDeleted: true } })
       ]);
     } else {
+      const contact = await prisma.contact.findFirst({ where: { id: leadId, ...scopeWhere } });
+      if (!contact) return res.status(404).json({ error: 'Lead not found in your organization.' });
       await Promise.all([
-        prisma.lead.deleteMany({ where: { contactId: leadId } }),
+        prisma.lead.deleteMany({ where: { contactId: leadId, ...scopeWhere } }),
         prisma.contact.update({ where: { id: leadId }, data: { isDeleted: true } })
       ]);
     }
@@ -854,6 +874,14 @@ router.delete('/:id', verify, authorize(['superadmin', 'admin']), async (req, re
 router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
   try {
     const leadId = req.params.id;
+    const scopeWhere = await buildTenantAccessWhere(req.user);
+    const [scopedLead, scopedContact] = await Promise.all([
+      prisma.lead.findFirst({ where: { id: leadId, ...scopeWhere } }),
+      prisma.contact.findFirst({ where: { id: leadId, ...scopeWhere } }),
+    ]);
+    if (!scopedLead && !scopedContact) {
+      return res.status(403).json({ error: 'Access denied or record not found in your organization.' });
+    }
     const updateData = {};
     if (req.body.status !== undefined) updateData.status = req.body.status;
     if (req.body.leadAmount !== undefined) updateData.leadAmount = parseFloat(req.body.leadAmount) || 0;
@@ -1093,15 +1121,16 @@ router.post('/bulk-delete', verify, authorize(['superadmin', 'admin']), async (r
   try {
     const { ids } = req.body;
     if (!ids || !ids.length) return res.status(400).json({ error: 'No IDs provided' });
-    
-    const leads = await prisma.lead.findMany({ where: { id: { in: ids } } });
+    const scopeWhere = await buildTenantAccessWhere(req.user);
+
+    const leads = await prisma.lead.findMany({ where: { id: { in: ids }, ...scopeWhere } });
     const leadContactIds = leads.map(l => l.contactId).filter(Boolean);
-    
+
     await Promise.all([
-      prisma.lead.deleteMany({ where: { id: { in: ids } } }),
-      prisma.lead.deleteMany({ where: { contactId: { in: ids } } }),
+      prisma.lead.deleteMany({ where: { id: { in: ids }, ...scopeWhere } }),
+      prisma.lead.deleteMany({ where: { contactId: { in: ids }, ...scopeWhere } }),
       prisma.contact.updateMany({
-        where: { id: { in: [...ids, ...leadContactIds] } },
+        where: { id: { in: [...ids, ...leadContactIds] }, ...scopeWhere },
         data: { isDeleted: true }
       })
     ]);
@@ -1286,6 +1315,12 @@ router.post('/:id/clone-and-dispose', verify, authorize(['superadmin', 'agent', 
     }
     
     if (!contact) return res.status(404).json({ error: 'Original contact not found' });
+    if (req.user.role === 'admin' && contact.adminId !== (req.user._id || req.user.id)) {
+      return res.status(403).json({ error: 'Access denied: contact belongs to another organization.' });
+    }
+    if (req.user.role === 'tl' && req.user.adminId && contact.adminId && contact.adminId !== req.user.adminId) {
+      return res.status(403).json({ error: 'Access denied: contact belongs to another organization.' });
+    }
 
     const { action, status, remarks, leadAmount, transactionId, statusDetails, callBackDt } = req.body;
     let disposition = 'Lead';
@@ -1529,13 +1564,17 @@ router.post('/create', verify, authorize(['superadmin', 'admin', 'tl', 'agent'])
     
     // If a TL or Admin wants to assign it to a specific agent:
     if ((role === 'tl' || role === 'admin' || role === 'superadmin') && req.body.assignedTo) {
-      assignedTo = req.body.assignedTo;
-      const assignedUser = await prisma.user.findUnique({ where: { id: assignedTo } });
-      if (assignedUser) {
-        agentName = assignedUser.name || assignedUser.username;
-        if (!adminId && assignedUser.adminId) {
-          adminId = assignedUser.adminId;
-        }
+      const candidateWhere = { id: req.body.assignedTo, isDeleted: false };
+      if (role === 'admin') candidateWhere.adminId = creatorId;
+      else if (role === 'tl') candidateWhere.tlId = creatorId;
+      const assignedUser = await prisma.user.findFirst({ where: candidateWhere });
+      if (!assignedUser) {
+        return res.status(403).json({ error: 'Selected assignee does not belong to your company or team.' });
+      }
+      assignedTo = assignedUser.id;
+      agentName = assignedUser.name || assignedUser.username;
+      if (!adminId && assignedUser.adminId) {
+        adminId = assignedUser.adminId;
       }
     }
 

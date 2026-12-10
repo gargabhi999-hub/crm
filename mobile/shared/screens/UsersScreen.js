@@ -18,16 +18,24 @@ import api from '../services/api';
 import { COLORS } from '../theme';
 import { GlassCard, StatCard, Badge, GradientButton, EmptyState, SkeletonCardList } from '../components/UI';
 import { KeyboardSafeModalSheet, KeyboardSafeScrollView } from '../components/KeyboardSafe';
-import { Users as UsersIcon, Shield, UserCheck, Search, Plus, Edit2, Trash2, X } from 'lucide-react-native';
+import { Users as UsersIcon, Shield, UserCheck, Search, Plus, Edit2, Trash2, X, Eye, EyeOff, Copy, Check } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
 
 const UsersScreen = () => {
   const { user } = useAuth();
   const { socket } = useSocket();
   const isSuperAdmin = user?.role === 'superadmin';
+  const isAdmin = user?.role === 'admin';
+  const isTl = user?.role === 'tl';
 
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('all');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [revealedPasswords, setRevealedPasswords] = useState({});
+  const [loadingPassId, setLoadingPassId] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -75,13 +83,55 @@ const UsersScreen = () => {
   const admins = users.filter((u) => u.role === 'admin');
   const agents = users.filter((u) => u.role === 'agent');
 
+  const toggleRevealPassword = async (uid) => {
+    if (!isSuperAdmin) return;
+    if (revealedPasswords[uid] !== undefined) {
+      setRevealedPasswords((prev) => {
+        const next = { ...prev };
+        delete next[uid];
+        return next;
+      });
+      return;
+    }
+    try {
+      setLoadingPassId(uid);
+      const res = await api.get(`/users/${uid}/password`, { forceRefresh: true });
+      setRevealedPasswords((prev) => ({
+        ...prev,
+        [uid]: res.data?.hasStoredPassword ? res.data.password : null,
+      }));
+    } catch (err) {
+      Alert.alert('Password Error', err.response?.data?.error || 'Could not load password.');
+    } finally {
+      setLoadingPassId(null);
+    }
+  };
+
+  const handleCopyPassword = async (uid, value) => {
+    if (!value) return;
+    await Clipboard.setStringAsync(String(value)).catch(() => {});
+    setCopiedId(uid);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
   const filtered = users
-    .filter((u) => (isSuperAdmin ? true : u.role !== 'admin'))
+    .filter((u) => (isSuperAdmin ? u.role !== 'superadmin' : u.role !== 'admin'))
+    .filter((u) => {
+      if (!isSuperAdmin) return true;
+      const uid = u._id || u.id;
+      if (companyFilter !== 'all' && uid !== companyFilter && u.adminId !== companyFilter) return false;
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      return true;
+    })
     .filter(
       (u) =>
         (u.name || '').toLowerCase().includes(search.toLowerCase()) ||
         (u.username || '').toLowerCase().includes(search.toLowerCase())
-    );
+    )
+    .sort((a, b) => {
+      const order = { admin: 0, tl: 1, agent: 2 };
+      return (order[a.role] ?? 3) - (order[b.role] ?? 3);
+    });
 
   const openModal = (u = null) => {
     if (u) {
@@ -239,10 +289,59 @@ const UsersScreen = () => {
                   style={styles.searchInput}
                 />
               </View>
-              <TouchableOpacity onPress={() => openModal()} style={styles.addBtn}>
-                <Plus size={20} color="#fff" />
-              </TouchableOpacity>
+              {(isSuperAdmin || isAdmin) && (
+                <TouchableOpacity onPress={() => openModal()} style={styles.addBtn}>
+                  <Plus size={20} color="#fff" />
+                </TouchableOpacity>
+              )}
             </View>
+
+            {isSuperAdmin && (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <TouchableOpacity
+                    onPress={() => setCompanyFilter('all')}
+                    style={[styles.chip, companyFilter === 'all' && styles.chipActive, { marginBottom: 0 }]}
+                  >
+                    <Text style={[styles.chipText, companyFilter === 'all' && styles.chipTextActive]}>
+                      All Companies
+                    </Text>
+                  </TouchableOpacity>
+                  {admins.map((a) => {
+                    const aid = a._id || a.id;
+                    const active = companyFilter === aid;
+                    return (
+                      <TouchableOpacity
+                        key={aid}
+                        onPress={() => setCompanyFilter(aid)}
+                        style={[styles.chip, active && styles.chipActive, { marginBottom: 0 }]}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {a.name || a.username}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  {[
+                    { key: 'all', label: 'All Roles' },
+                    { key: 'admin', label: 'Admins' },
+                    { key: 'tl', label: 'Team Leads' },
+                    { key: 'agent', label: 'Agents' },
+                  ].map((r) => (
+                    <TouchableOpacity
+                      key={r.key}
+                      onPress={() => setRoleFilter(r.key)}
+                      style={[styles.chip, roleFilter === r.key && styles.chipActive, { marginBottom: 0 }]}
+                    >
+                      <Text style={[styles.chipText, roleFilter === r.key && styles.chipTextActive]}>{r.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -252,32 +351,82 @@ const UsersScreen = () => {
             <EmptyState icon={UsersIcon} title="No Users Found" />
           )
         }
-        renderItem={({ item }) => (
-          <GlassCard style={styles.userCard}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.userName}>{item.name || item.username}</Text>
-              <Text style={styles.userMeta}>@{item.username}</Text>
-              <View style={styles.badges}>
-                <Badge label={item.role.toUpperCase()} color={COLORS.primary} bg={COLORS.primaryLight} />
-                <Badge
-                  label={item.active ? 'Active' : 'Inactive'}
-                  color={item.active ? COLORS.success : COLORS.danger}
-                  bg={item.active ? COLORS.successLight : COLORS.dangerLight}
-                />
+        renderItem={({ item }) => {
+          const uid = item._id || item.id;
+          const itemAdmin = admins.find((a) => (a._id || a.id) === item.adminId);
+          const itemTl = tls.find((t) => (t._id || t.id) === item.tlId);
+          const hasRevealed = revealedPasswords[uid] !== undefined;
+          const revealedVal = revealedPasswords[uid];
+
+          return (
+            <GlassCard style={styles.userCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.userName}>{item.name || item.username}</Text>
+                <Text style={styles.userMeta}>
+                  @{item.username}
+                  {isSuperAdmin && item.role !== 'admin' && itemAdmin ? ` • ${itemAdmin.name || itemAdmin.username}` : ''}
+                  {item.role === 'agent' && itemTl ? ` • TL: ${itemTl.name}` : ''}
+                </Text>
+                <View style={styles.badges}>
+                  <Badge label={item.role.toUpperCase()} color={COLORS.primary} bg={COLORS.primaryLight} />
+                  <Badge
+                    label={item.active ? 'Active' : 'Inactive'}
+                    color={item.active ? COLORS.success : COLORS.danger}
+                    bg={item.active ? COLORS.successLight : COLORS.dangerLight}
+                  />
+                </View>
+
+                {isSuperAdmin && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                    <TouchableOpacity
+                      onPress={() => toggleRevealPassword(uid)}
+                      disabled={loadingPassId === uid}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: 8,
+                        backgroundColor: COLORS.primaryLight,
+                      }}
+                    >
+                      {hasRevealed ? <EyeOff size={13} color={COLORS.primary} /> : <Eye size={13} color={COLORS.primary} />}
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>
+                        {loadingPassId === uid
+                          ? 'Loading...'
+                          : hasRevealed
+                          ? (revealedVal || 'Not recorded yet')
+                          : 'View Password'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {hasRevealed && !!revealedVal && (
+                      <TouchableOpacity
+                        onPress={() => handleCopyPassword(uid, revealedVal)}
+                        style={{ padding: 5, borderRadius: 8, backgroundColor: '#f1f5f9' }}
+                      >
+                        {copiedId === uid ? <Check size={13} color={COLORS.success} /> : <Copy size={13} color={COLORS.textSecondary} />}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
               </View>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity onPress={() => openModal(item)} style={styles.iconAction}>
-                <Edit2 size={16} color={COLORS.primary} />
-              </TouchableOpacity>
-              {isSuperAdmin && item.role !== 'superadmin' && (
-                <TouchableOpacity onPress={() => handleDelete(item)} style={[styles.iconAction, { backgroundColor: COLORS.dangerLight }]}>
-                  <Trash2 size={16} color={COLORS.danger} />
-                </TouchableOpacity>
+              {(isSuperAdmin || (isAdmin && !isTl)) && (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity onPress={() => openModal(item)} style={styles.iconAction}>
+                    <Edit2 size={16} color={COLORS.primary} />
+                  </TouchableOpacity>
+                  {isSuperAdmin && item.role !== 'superadmin' && (
+                    <TouchableOpacity onPress={() => handleDelete(item)} style={[styles.iconAction, { backgroundColor: COLORS.dangerLight }]}>
+                      <Trash2 size={16} color={COLORS.danger} />
+                    </TouchableOpacity>
+                  )}
+                </View>
               )}
-            </View>
-          </GlassCard>
-        )}
+            </GlassCard>
+          );
+        }}
       />
 
       {/* Create / Edit User Modal */}

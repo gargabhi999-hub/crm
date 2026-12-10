@@ -24,6 +24,9 @@ const prisma = new PrismaClient({ adapter });
 async function connect() {
   try {
     await prisma.$connect();
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "encrypted_password" TEXT'
+    ).catch(() => {});
     console.log("✅ Connected to PostgreSQL Database via Prisma");
     return prisma;
   } catch (err) {

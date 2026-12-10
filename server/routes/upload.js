@@ -94,11 +94,14 @@ function findRowDate(row) {
   return null;
 }
 
-router.post('/', verify, authorize(['admin', 'tl', 'agent']), upload.single('file'), async (req, res) => {
+router.post('/', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
     const { agentId, batchName, isLeadUpload } = req.body;
     if (!agentId) return res.status(400).json({ error: 'Agent ID required' });
+
+    const callerId = req.user._id || req.user.id;
+    const callerRole = req.user.role;
 
     let selectedAgent = null;
     if (agentId !== 'multi') {
@@ -106,23 +109,43 @@ router.post('/', verify, authorize(['admin', 'tl', 'agent']), upload.single('fil
       if (!selectedAgent) return res.status(404).json({ error: 'Selected agent not found' });
       if (selectedAgent.active === false || selectedAgent.isDeleted) return res.status(400).json({ error: 'Selected agent is inactive or deleted' });
       if (selectedAgent.role === 'tl') return res.status(400).json({ error: 'Selected user is a Team Leader (only Agents can be assigned contacts)' });
+      if (callerRole === 'admin' && selectedAgent.adminId !== callerId) {
+        return res.status(403).json({ error: 'Access denied: selected agent belongs to another company.' });
+      }
+      if (callerRole === 'tl' && selectedAgent.tlId !== callerId) {
+        return res.status(403).json({ error: 'Access denied: selected agent is not in your team.' });
+      }
+      if (callerRole === 'agent' && selectedAgent.id !== callerId) {
+        return res.status(403).json({ error: 'Access denied: agents can only upload for themselves.' });
+      }
     }
 
     let records = req.file.originalname.toLowerCase().endsWith('.xlsx') ? parseExcel(req.file.buffer) : parseCSV(req.file.buffer);
     if (!records.length) return res.status(400).json({ error: 'No records found' });
 
     const batchId = 'batch_' + Date.now();
-    const allUsers = await prisma.user.findMany({ 
-      where: { 
-        role: { in: ['agent', 'tl'] }, 
-        active: true, 
-        isDeleted: false 
-      },
+    const scopedUserWhere = {
+      role: callerRole === 'tl' || callerRole === 'agent' ? 'agent' : { in: ['agent', 'tl'] },
+      active: true,
+      isDeleted: false,
+    };
+    if (callerRole === 'admin') {
+      scopedUserWhere.adminId = callerId;
+    } else if (callerRole === 'tl') {
+      scopedUserWhere.tlId = callerId;
+      if (req.user.adminId) scopedUserWhere.adminId = req.user.adminId;
+    } else if (callerRole === 'agent') {
+      scopedUserWhere.id = callerId;
+    }
+
+    const allUsers = await prisma.user.findMany({
+      where: scopedUserWhere,
       select: {
         id: true,
         name: true,
         username: true,
-        role: true
+        role: true,
+        adminId: true,
       }
     });
     
@@ -164,6 +187,12 @@ router.post('/', verify, authorize(['admin', 'tl', 'agent']), upload.single('fil
       chunkRecords.forEach((row, chunkIndex) => {
         const index = i + chunkIndex;
         let assignedId = selectedAgent?.id;
+        let rowAdminId =
+          callerRole === 'admin'
+            ? callerId
+            : callerRole === 'superadmin'
+            ? (selectedAgent?.adminId || req.body?.adminId || null)
+            : (req.user.adminId || selectedAgent?.adminId || null);
         let errorReason = null;
 
         if (agentId === 'multi') {
@@ -175,9 +204,10 @@ router.post('/', verify, authorize(['admin', 'tl', 'agent']), upload.single('fil
                 errorReason = `User '${row[agentCol]}' is a Team Leader (only Agents can be assigned contacts).`;
               } else {
                 assignedId = u.id;
+                if (callerRole === 'superadmin') rowAdminId = u.adminId || rowAdminId;
               }
             } else {
-              errorReason = `Agent '${row[agentCol]}' not found or inactive.`;
+              errorReason = `Agent '${row[agentCol]}' not found in your organization or inactive.`;
             }
           } else {
             errorReason = 'Agent column missing or empty.';
@@ -202,7 +232,7 @@ router.post('/', verify, authorize(['admin', 'tl', 'agent']), upload.single('fil
         const contactDoc = {
           assignedTo: assignedId,
           batchId,
-          adminId: req.user.role === 'admin' ? (req.user._id || req.user.id) : (req.user.adminId ? req.user.adminId : null),
+          adminId: rowAdminId,
           fields: {
             ...row,
             Date: row.Date || row.date || capturedDate.toISOString()
@@ -237,11 +267,18 @@ router.post('/', verify, authorize(['admin', 'tl', 'agent']), upload.single('fil
       return res.status(400).json({ error: 'No valid assignments could be created from the uploaded file.' });
     }
     
+    const batchAdminId =
+      callerRole === 'admin'
+        ? callerId
+        : callerRole === 'superadmin'
+        ? (selectedAgent?.adminId || req.body?.adminId || null)
+        : (req.user.adminId || null);
+
     await prisma.batch.create({
       data: {
         id: batchId,
         name: batchName || `Upload - ${new Date().toLocaleDateString()}`,
-        adminId: req.user.role === 'admin' ? (req.user._id || req.user.id) : (req.user.adminId ? req.user.adminId : null),
+        adminId: batchAdminId,
         contactCount: totalUploaded,
         status: 'uploaded'
       }
@@ -260,10 +297,31 @@ router.post('/', verify, authorize(['admin', 'tl', 'agent']), upload.single('fil
 router.get('/batches', verify, authorize(['superadmin', 'admin', 'tl']), async (req, res) => {
   try {
     let where = {};
+    const callerId = req.user._id || req.user.id;
     if (req.user.role === 'admin') {
-      where.adminId = req.user._id || req.user.id;
+      where.adminId = callerId;
     } else if (req.user.role === 'tl') {
+      const tlAgents = await prisma.user.findMany({
+        where: { role: 'agent', tlId: callerId, isDeleted: false },
+        select: { id: true },
+      });
+      const tlAgentIds = tlAgents.map((a) => a.id);
+      if (tlAgentIds.length === 0) {
+        return res.json([]);
+      }
+      const tlContacts = await prisma.contact.findMany({
+        where: { assignedTo: { in: tlAgentIds }, batchId: { not: null }, isDeleted: false },
+        select: { batchId: true },
+        distinct: ['batchId'],
+      });
+      const tlBatchIds = tlContacts.map((c) => c.batchId).filter(Boolean);
+      if (tlBatchIds.length === 0) {
+        return res.json([]);
+      }
+      where.id = { in: tlBatchIds };
       if (req.user.adminId) where.adminId = req.user.adminId;
+    } else if (req.user.role === 'superadmin' && req.query.adminId && req.query.adminId !== 'all') {
+      where.adminId = req.query.adminId;
     }
     const batches = await prisma.batch.findMany({ 
       where, 
@@ -275,19 +333,45 @@ router.get('/batches', verify, authorize(['superadmin', 'admin', 'tl']), async (
   }
 });
 
-router.get('/template', verify, authorize(['admin', 'tl', 'agent']), async (req, res) => {
+router.get('/template', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), async (req, res) => {
   const format = req.query.format || 'csv';
   const type = req.query.type || 'contacts';
-  
+  const callerId = req.user._id || req.user.id;
+
+  const agentWhere = { role: 'agent', active: true, isDeleted: false };
+  if (req.user.role === 'admin') {
+    agentWhere.adminId = callerId;
+  } else if (req.user.role === 'tl') {
+    agentWhere.tlId = callerId;
+    if (req.user.adminId) agentWhere.adminId = req.user.adminId;
+  } else if (req.user.role === 'agent') {
+    agentWhere.id = callerId;
+  } else if (req.user.role === 'superadmin' && req.query.adminId && req.query.adminId !== 'all') {
+    agentWhere.adminId = req.query.adminId;
+  }
+
+  let scopedAgents = [];
+  try {
+    scopedAgents = await prisma.user.findMany({
+      where: agentWhere,
+      select: { id: true, name: true, username: true },
+      orderBy: { name: 'asc' },
+    });
+  } catch (err) {
+    console.error('Failed to fetch scoped agents for template:', err);
+  }
+
+  const sampleAgentName = scopedAgents[0]?.name || scopedAgents[0]?.username || 'Agent Name';
+
   let headers = [];
   let sampleRow = [];
 
   if (type === 'leads') {
     headers = ['Date', 'Name', 'Phone', 'Email', 'LeadAmount', 'Status', 'Remarks', 'TransactionId', 'Agent'];
-    sampleRow = [new Date().toISOString().slice(0, 10), 'John Doe', '9876543210', 'john@example.com', '5000', 'Converted', 'Interested in premium plan', 'TXN123456', 'Priya (Agent)'];
+    sampleRow = [new Date().toISOString().slice(0, 10), 'John Doe', '9876543210', 'john@example.com', '5000', 'Converted', 'Interested in premium plan', 'TXN123456', sampleAgentName];
   } else {
     headers = ['Name', 'Phone', 'Email', 'City', 'Source', 'Agent'];
-    sampleRow = ['Jane Smith', '9123456780', 'jane@example.com', 'Mumbai', 'Website', 'Amit (Agent)'];
+    sampleRow = ['Jane Smith', '9123456780', 'jane@example.com', 'Mumbai', 'Website', sampleAgentName];
   }
 
   if (format === 'csv') {
@@ -301,9 +385,12 @@ router.get('/template', verify, authorize(['admin', 'tl', 'agent']), async (req,
     XLSX.utils.book_append_sheet(wb, ws, 'Template');
 
     try {
-      const agents = await prisma.user.findMany({ where: { role: 'agent', isDeleted: false } });
-      const referenceData = [['Agents available for assignment (Use exact name in Agent column)']];
-      agents.forEach(a => referenceData.push([a.name]));
+      const referenceData = [['Your Organization Agents (Use exact name in Agent column)']];
+      if (scopedAgents.length > 0) {
+        scopedAgents.forEach(a => referenceData.push([a.name || a.username]));
+      } else {
+        referenceData.push(['No active agents found in your organization']);
+      }
       
       referenceData.push([]);
       referenceData.push(['Valid Status/Dispositions (Use exact text)']);

@@ -12,9 +12,17 @@ const AgentLogs = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [companies, setCompanies] = useState([]);
+  const [selectedAdmin, setSelectedAdmin] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // all, active, break, overtime
+
+  useEffect(() => {
+    if (user?.role === 'superadmin') {
+      api.get('/reports/companies').then(res => setCompanies(res.data || [])).catch(() => {});
+    }
+  }, [user]);
 
   // Limits in seconds
   const limits = {
@@ -30,6 +38,7 @@ const AgentLogs = () => {
     try {
       let url = '/agent-logs/admin-logs';
       const params = new URLSearchParams();
+      if (user?.role === 'superadmin' && selectedAdmin) params.append('adminId', selectedAdmin);
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
       
@@ -50,7 +59,7 @@ const AgentLogs = () => {
 
   useEffect(() => {
     fetchLogs();
-  }, [startDate, endDate]);
+  }, [startDate, endDate, selectedAdmin]);
 
   const formatDuration = (seconds) => {
     if (seconds === null || seconds === undefined) return '—';
@@ -300,6 +309,20 @@ const AgentLogs = () => {
               style={{ paddingLeft: 38, margin: 0, background: '#fff', borderRadius: 10, border: '1px solid var(--border)' }}
             />
           </div>
+
+          {user?.role === 'superadmin' && (
+            <select
+              className="input-field"
+              value={selectedAdmin}
+              onChange={e => setSelectedAdmin(e.target.value)}
+              style={{ margin: 0, minWidth: 200, flex: '0 1 220px', background: '#fff', borderRadius: 10, border: '1px solid var(--border)' }}
+            >
+              <option value="">All Companies</option>
+              {companies.map(c => (
+                <option key={c.id} value={c.id}>{c.name} (@{c.username})</option>
+              ))}
+            </select>
+          )}
 
           {/* Date range filters */}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

@@ -5,6 +5,7 @@ const {
   validatePasswordStrength,
   hashPassword,
   encryptSecret,
+  decryptSecret,
 } = require('../shared/passwordService');
 const {
   normalizeEmail,
@@ -238,14 +239,35 @@ function createUsersRouter(io) {
   });
 
   // GET /api/users - scoped strictly by role and tenant
-  router.get('/', verify, authorize(['superadmin', 'admin']), async (req, res) => {
+  router.get('/', verify, authorize(['superadmin', 'admin', 'tl']), async (req, res) => {
     try {
+      const { adminId, role } = req.query;
       const where = { isDeleted: false };
-      if (req.user.role === 'admin') {
+      if (req.user.role === 'superadmin') {
+        if (adminId && adminId !== 'all') {
+          where.OR = [
+            { id: adminId },
+            { adminId },
+          ];
+        }
+        if (role && ['admin', 'tl', 'agent'].includes(role)) {
+          where.role = role;
+        }
+      } else if (req.user.role === 'admin') {
         where.OR = [
           { id: req.user.id },
           { adminId: req.user.id },
         ];
+      } else if (req.user.role === 'tl') {
+        if (req.user.adminId) {
+          where.adminId = req.user.adminId;
+          where.role = { in: ['agent', 'tl'] };
+        } else {
+          where.OR = [
+            { id: req.user.id },
+            { tlId: req.user.id },
+          ];
+        }
       }
 
       const users = await prisma.user.findMany({
@@ -253,13 +275,37 @@ function createUsersRouter(io) {
         select: {
           ...SAFE_USER_SELECT,
           smtpPassword: true, // Used only internally inside sanitizeUser -> hasSmtpPassword boolean
+          ...(req.user.role === 'superadmin' ? { encryptedPassword: true } : {}),
         },
+        orderBy: { name: 'asc' },
       });
 
       return res.json(users.map(sanitizeUser));
     } catch (err) {
       console.error('Fetch users error:', err.message);
       return res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  // GET /api/users/:id/password - SuperAdmin only: reveal recoverable user password
+  router.get('/:id/password', verify, authorize(['superadmin']), async (req, res) => {
+    try {
+      const target = await prisma.user.findFirst({
+        where: { id: req.params.id, isDeleted: false },
+        select: { id: true, name: true, username: true, role: true, encryptedPassword: true },
+      });
+      if (!target) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      const password = target.encryptedPassword ? decryptSecret(target.encryptedPassword) : null;
+      return res.json({
+        userId: target.id,
+        password: password || null,
+        hasStoredPassword: Boolean(password),
+      });
+    } catch (err) {
+      console.error('Reveal password error:', err.message);
+      return res.status(500).json({ error: 'Failed to retrieve password' });
     }
   });
 
@@ -353,6 +399,7 @@ function createUsersRouter(io) {
         username: normalizedUsername,
         email: normalizedEmail,
         passwordHash,
+        encryptedPassword: encryptSecret(password),
         name: normalizedName,
         role,
         tlId: validTlId,
@@ -467,6 +514,7 @@ function createUsersRouter(io) {
           return res.status(400).json({ error: strength.message });
         }
         updateData.passwordHash = await hashPassword(password);
+        updateData.encryptedPassword = encryptSecret(password);
         updateData.passwordChangedAt = new Date();
         updateData.tokenVersion = { increment: 1 };
         passwordWasUpdated = true;

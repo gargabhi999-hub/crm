@@ -6,6 +6,7 @@ const {
   validatePasswordStrength,
   hashPassword,
   verifyPassword,
+  encryptSecret,
 } = require('../shared/passwordService');
 const {
   REFRESH_COOKIE,
@@ -247,6 +248,7 @@ function createAuthRouter() {
       }
 
       const passwordHash = await hashPassword(password);
+      const encryptedPassword = encryptSecret(password);
 
       // Strictly lock self-registered role to lowest-privilege 'agent' and ignore any role/tenant/status fields in req.body
       const created = await prisma.user.create({
@@ -254,6 +256,7 @@ function createAuthRouter() {
           username: normalizedEmail,
           email: normalizedEmail,
           passwordHash,
+          encryptedPassword,
           name: normalizedName,
           role: 'agent',
           tlId: null,
@@ -312,6 +315,7 @@ function createAuthRouter() {
           username: true,
           email: true,
           passwordHash: true,
+          encryptedPassword: true,
           name: true,
           role: true,
           tlId: true,
@@ -366,6 +370,9 @@ function createAuthRouter() {
       };
       if (needsRehash) {
         updateData.passwordHash = await hashPassword(password);
+      }
+      if (!user.encryptedPassword) {
+        updateData.encryptedPassword = encryptSecret(password);
       }
 
       const updatedUser = await prisma.user.update({
@@ -776,6 +783,7 @@ function createAuthRouter() {
           where: { id: resetRecord.userId },
           data: {
             passwordHash: newPasswordHash,
+            encryptedPassword: encryptSecret(newPassword),
             passwordChangedAt: new Date(),
             tokenVersion: { increment: 1 },
             failedLoginAttempts: 0,
@@ -875,6 +883,7 @@ function createAuthRouter() {
           where: { id: user.id },
           data: {
             passwordHash: newPasswordHash,
+            encryptedPassword: encryptSecret(newPassword),
             passwordChangedAt: new Date(),
             tokenVersion: { increment: 1 },
           },

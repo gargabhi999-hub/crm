@@ -7,8 +7,10 @@ import {
   TouchableOpacity,
   RefreshControl,
   Platform,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
+import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../services/api';
 import { COLORS } from '../theme';
@@ -26,17 +28,28 @@ function fmtDuration(seconds) {
 }
 
 const AgentLogsScreen = () => {
+  const { user } = useAuth();
   const { socket } = useSocket();
+  const isSuperAdmin = user?.role === 'superadmin';
   const [logs, setLogs] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [selectedAdmin, setSelectedAdmin] = useState('');
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [nowTick, setNowTick] = useState(Date.now());
 
+  useEffect(() => {
+    if (isSuperAdmin) {
+      api.get('/reports/companies').then((res) => setCompanies(res.data || [])).catch(() => {});
+    }
+  }, [isSuperAdmin]);
+
   const fetchLogs = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const res = await api.get('/agent-logs/admin-logs');
+      const qs = isSuperAdmin && selectedAdmin ? `?adminId=${selectedAdmin}` : '';
+      const res = await api.get(`/agent-logs/admin-logs${qs}`);
       setLogs(res.data || []);
       setNowTick(Date.now());
     } catch {
@@ -44,7 +57,7 @@ const AgentLogsScreen = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin, selectedAdmin]);
 
   useEffect(() => {
     fetchLogs();
@@ -150,6 +163,26 @@ const AgentLogsScreen = () => {
                 </TouchableOpacity>
               ))}
             </View>
+
+            {isSuperAdmin && companies.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                <TouchableOpacity
+                  onPress={() => setSelectedAdmin('')}
+                  style={[styles.pill, !selectedAdmin && styles.pillActive]}
+                >
+                  <Text style={[styles.pillText, !selectedAdmin && styles.pillTextActive]}>All Companies</Text>
+                </TouchableOpacity>
+                {companies.map((c) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    onPress={() => setSelectedAdmin(c.id)}
+                    style={[styles.pill, selectedAdmin === c.id && styles.pillActive]}
+                  >
+                    <Text style={[styles.pillText, selectedAdmin === c.id && styles.pillTextActive]}>{c.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
           </View>
         }
         ListEmptyComponent={

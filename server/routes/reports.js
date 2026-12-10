@@ -137,21 +137,36 @@ async function buildReportData(req, options = {}) {
 
   // 1. Resolve Company / Admin scoping
   let effectiveAdminId = null;
+  const callerId = req.user._id || req.user.id;
   if (req.user.role === 'admin') {
-    effectiveAdminId = req.user._id || req.user.id;
+    effectiveAdminId = callerId;
+  } else if (req.user.role === 'tl' || req.user.role === 'agent') {
+    effectiveAdminId = req.user.adminId || null;
   } else if (req.user.role === 'superadmin') {
     if (adminId && adminId !== 'all') {
       effectiveAdminId = adminId;
     }
   }
 
-  // 2. Fetch admin and agent maps for fast labeling
+  // 2. Fetch admin and user maps strictly scoped by role (SuperAdmin sees all; Admin/TL/Agent only see their org)
+  const scopedAdminWhere = req.user.role === 'superadmin'
+    ? { role: 'admin' }
+    : { id: effectiveAdminId || '__none__' };
+  const scopedUsersWhere = req.user.role === 'superadmin'
+    ? {}
+    : req.user.role === 'admin'
+    ? { OR: [{ id: callerId }, { adminId: callerId }] }
+    : req.user.role === 'tl'
+    ? (effectiveAdminId ? { adminId: effectiveAdminId } : { OR: [{ id: callerId }, { tlId: callerId }] })
+    : { id: callerId };
+
   const [admins, allUsers] = await Promise.all([
     prisma.user.findMany({
-      where: { role: 'admin' },
+      where: scopedAdminWhere,
       select: { id: true, name: true, username: true }
     }),
     prisma.user.findMany({
+      where: scopedUsersWhere,
       select: { id: true, name: true, username: true, tlId: true, role: true, adminId: true }
     })
   ]);
@@ -281,8 +296,11 @@ async function buildReportData(req, options = {}) {
       where.assignedTo = { in: agentIds };
     }
   } else if (req.user.role === 'admin') {
-    where.adminId = req.user._id || req.user.id;
-    if (agentId) where.assignedTo = agentId;
+    where.adminId = callerId;
+    if (agentId) {
+      const orgAgentIds = new Set(allUsers.filter(u => u.adminId === callerId).map(u => u.id));
+      where.assignedTo = orgAgentIds.has(agentId) ? agentId : '__no_match__';
+    }
   } else if (req.user.role === 'superadmin') {
     if (effectiveAdminId) where.adminId = effectiveAdminId;
     if (agentId) where.assignedTo = agentId;

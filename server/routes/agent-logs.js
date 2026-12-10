@@ -212,10 +212,10 @@ router.post('/logout', verify, async (req, res) => {
   }
 });
 
-// Fetch all logs (Admin/Superadmin only)
-router.get('/admin-logs', verify, authorize(['admin', 'superadmin']), async (req, res) => {
+// Fetch all logs (Superadmin, Admin, or TL scoped)
+router.get('/admin-logs', verify, authorize(['admin', 'superadmin', 'tl']), async (req, res) => {
   try {
-    const { agentId, startDate, endDate } = req.query;
+    const { agentId, adminId, startDate, endDate } = req.query;
     let whereClause = {};
 
     if (req.user.role === 'admin') {
@@ -223,9 +223,16 @@ router.get('/admin-logs', verify, authorize(['admin', 'superadmin']), async (req
         adminId: req.user._id || req.user.id,
         role: 'agent'
       };
+    } else if (req.user.role === 'tl') {
+      whereClause.user = {
+        tlId: req.user._id || req.user.id,
+        ...(req.user.adminId ? { adminId: req.user.adminId } : {}),
+        role: 'agent'
+      };
     } else if (req.user.role === 'superadmin') {
       whereClause.user = {
-        role: 'agent'
+        role: 'agent',
+        ...(adminId && adminId !== 'all' ? { adminId } : {}),
       };
     }
 

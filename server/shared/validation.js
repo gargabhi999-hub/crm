@@ -63,6 +63,7 @@ function sanitizeUser(user) {
   if (!user) return null;
   const {
     passwordHash,
+    encryptedPassword,
     password,
     smtpPassword,
     tokenVersion,
@@ -75,6 +76,7 @@ function sanitizeUser(user) {
     ...safe,
     _id: safe.id,
     ...(smtpPassword !== undefined ? { hasSmtpPassword: Boolean(smtpPassword) } : {}),
+    ...(encryptedPassword !== undefined ? { hasViewablePassword: Boolean(encryptedPassword) } : {}),
   };
 }
 

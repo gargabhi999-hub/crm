@@ -70,6 +70,7 @@ const Contacts = ({ filterType }) => {
       if (!silent) setLoading(true);
 
       const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
+      const isTl = user?.role === 'tl';
       const isAgent = user?.role === 'agent';
       const isAllContacts = !filterType || filterType === 'all';
       const hasNoFilters = !selectedTl && !selectedAgent && !debouncedSearchTerm;
@@ -84,6 +85,15 @@ const Contacts = ({ filterType }) => {
           setFilteredAgents(all.filter(u => u.role === 'agent'));
         } catch (err) {
           console.error('Failed to fetch users', err);
+        }
+      } else if (isTl && allAgents.length === 0) {
+        try {
+          const myAgentsRes = await api.get('/users/my-agents');
+          const myAgents = myAgentsRes.data || [];
+          setAllAgents(myAgents);
+          setFilteredAgents(myAgents);
+        } catch (err) {
+          console.error('Failed to fetch team agents', err);
         }
       }
 
@@ -344,17 +354,19 @@ const Contacts = ({ filterType }) => {
             <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input type="text" className="input-field" placeholder="Search..." style={{ paddingLeft: 42, marginBottom: 0 }} value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
           </div>
-          {(user?.role === 'admin' || user?.role === 'superadmin') && (
+          {(user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'tl') && (
             <>
-              <select className="input-field" style={{ marginBottom: 0, minWidth: 150 }} value={selectedTl} onChange={e => setSelectedTl(e.target.value)}>
-                <option value="">All TLs</option>
-                {tls.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
-              </select>
+              {(user?.role === 'admin' || user?.role === 'superadmin') && (
+                <select className="input-field" style={{ marginBottom: 0, minWidth: 150 }} value={selectedTl} onChange={e => setSelectedTl(e.target.value)}>
+                  <option value="">All TLs</option>
+                  {tls.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
+                </select>
+              )}
               <select className="input-field" style={{ marginBottom: 0, minWidth: 150 }} value={selectedAgent} onChange={e => setSelectedAgent(e.target.value)}>
                 <option value="">All Agents</option>
                 {filteredAgents.map(a => <option key={a._id} value={a._id}>{a.name}</option>)}
               </select>
-              {selectedAgent && (
+              {(user?.role === 'admin' || user?.role === 'superadmin') && selectedAgent && (
                 <button 
                   className="btn btn-danger animate-fade-in" 
                   onClick={handleExportDeletePending} 

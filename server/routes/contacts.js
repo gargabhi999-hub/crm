@@ -7,6 +7,37 @@ const { broadcast } = require('../shared/notificationClient');
 const { triggerConversionEmail } = require('../shared/triggerConversionEmail');
 const { getCache, setCache, invalidateCrmCaches } = require('../shared/redis');
 
+async function getTlAgentIds(tlUser) {
+  const tlId = tlUser._id || tlUser.id;
+  const agents = await prisma.user.findMany({
+    where: {
+      role: 'agent',
+      tlId,
+      ...(tlUser.adminId ? { adminId: tlUser.adminId } : {}),
+    },
+    select: { id: true },
+  });
+  return agents.map((a) => a.id);
+}
+
+async function canAccessContactRecord(user, record) {
+  if (!user || !record) return false;
+  if (user.role === 'superadmin') return true;
+  const uid = user._id || user.id;
+  if (user.role === 'admin') {
+    return record.adminId === uid;
+  }
+  if (user.role === 'tl') {
+    if (user.adminId && record.adminId && record.adminId !== user.adminId) return false;
+    const tlAgentIds = await getTlAgentIds(user);
+    return tlAgentIds.includes(record.assignedTo);
+  }
+  if (user.role === 'agent') {
+    return record.assignedTo === uid;
+  }
+  return false;
+}
+
 async function getAccessibleContactsQuery(user, filters = {}, includeDeleted = false) {
   let where = { ...filters };
   if (!includeDeleted && user?.role !== 'superadmin') where.isDeleted = false;
@@ -19,13 +50,27 @@ async function getAccessibleContactsQuery(user, filters = {}, includeDeleted = f
   if (user.role === 'agent') {
     where.assignedTo = user._id || user.id;
   } else if (user.role === 'tl') {
-    const agents = await prisma.user.findMany({ where: { role: 'agent', tlId: user._id || user.id } });
-    where.assignedTo = { in: agents.map(a => a.id) };
+    if (user.adminId) where.adminId = user.adminId;
+    const agentIds = await getTlAgentIds(user);
+    if (filters.assignedTo) {
+      where.assignedTo = agentIds.includes(filters.assignedTo) ? filters.assignedTo : '__no_match__';
+    } else {
+      where.assignedTo = { in: agentIds };
+    }
   } else if (user.role === 'admin') {
-    where.adminId = user._id || user.id;
+    const adminUid = user._id || user.id;
+    where.adminId = adminUid;
     if (filters.tlId) {
-      const agents = await prisma.user.findMany({ where: { role: 'agent', tlId: filters.tlId } });
-      where.assignedTo = { in: agents.map(a => a.id) };
+      const agents = await prisma.user.findMany({
+        where: { role: 'agent', tlId: filters.tlId, adminId: adminUid },
+        select: { id: true },
+      });
+      const tlAgentIds = agents.map((a) => a.id);
+      if (filters.assignedTo) {
+        where.assignedTo = tlAgentIds.includes(filters.assignedTo) ? filters.assignedTo : '__no_match__';
+      } else {
+        where.assignedTo = { in: tlAgentIds };
+      }
       delete where.tlId;
     }
   }
@@ -1286,7 +1331,17 @@ router.post('/export-delete-pending', verify, authorize(['superadmin', 'admin'])
 
 router.delete('/batch/:batchId', verify, authorize(['superadmin', 'admin']), async (req, res) => {
   try {
-    await prisma.contact.deleteMany({ where: { batchId: req.params.batchId } });
+    const contactWhere = { batchId: req.params.batchId };
+    const batchWhere = { id: req.params.batchId };
+    if (req.user.role === 'admin') {
+      const adminId = req.user._id || req.user.id;
+      contactWhere.adminId = adminId;
+      batchWhere.adminId = adminId;
+    }
+    await Promise.all([
+      prisma.contact.deleteMany({ where: contactWhere }),
+      prisma.batch.deleteMany({ where: batchWhere }),
+    ]);
     await invalidateCrmCaches();
     broadcast('contacts_updated');
     broadcast('dashboard_update');
@@ -1298,7 +1353,11 @@ router.post('/bulk-delete', verify, authorize(['superadmin', 'admin']), async (r
   try {
     const { ids } = req.body;
     if (!ids || !ids.length) return res.status(400).json({ error: 'No IDs provided' });
-    await prisma.contact.deleteMany({ where: { id: { in: ids } } });
+    const where = { id: { in: ids } };
+    if (req.user.role === 'admin') {
+      where.adminId = req.user._id || req.user.id;
+    }
+    await prisma.contact.deleteMany({ where });
     await invalidateCrmCaches();
     broadcast('contacts_updated');
     broadcast('dashboard_update');
@@ -1329,6 +1388,11 @@ router.delete('/wipe/hungup', verify, authorize(['superadmin']), async (req, res
 
 router.delete('/:id', verify, authorize(['superadmin', 'admin']), async (req, res) => {
   try {
+    const existing = await prisma.contact.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: 'Contact not found' });
+    if (req.user.role === 'admin' && existing.adminId !== (req.user._id || req.user.id)) {
+      return res.status(403).json({ error: 'Access denied: contact belongs to another company.' });
+    }
     await prisma.contact.delete({ where: { id: req.params.id } });
     await invalidateCrmCaches();
     broadcast('contacts_updated');
@@ -1341,9 +1405,16 @@ router.post('/bulk-delete-batches', verify, authorize(['superadmin', 'admin']), 
   try {
     const { batchIds } = req.body;
     if (!batchIds || !batchIds.length) return res.status(400).json({ error: 'No batch IDs provided' });
+    const contactWhere = { batchId: { in: batchIds } };
+    const batchWhere = { id: { in: batchIds } };
+    if (req.user.role === 'admin') {
+      const adminId = req.user._id || req.user.id;
+      contactWhere.adminId = adminId;
+      batchWhere.adminId = adminId;
+    }
     await Promise.all([
-      prisma.contact.deleteMany({ where: { batchId: { in: batchIds } } }),
-      prisma.batch.deleteMany({ where: { id: { in: batchIds } } })
+      prisma.contact.deleteMany({ where: contactWhere }),
+      prisma.batch.deleteMany({ where: batchWhere })
     ]);
     await invalidateCrmCaches();
     broadcast('contacts_updated');
@@ -1356,6 +1427,9 @@ router.get('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
   try {
     const contact = await prisma.contact.findFirst({ where: { id: req.params.id, isDeleted: false } });
     if (!contact) return res.status(404).json({ error: 'Contact not found' });
+    if (!(await canAccessContactRecord(req.user, contact))) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
     res.json({ ...contact, _id: contact.id });
   } catch (err) { res.status(500).json({ error: 'Server error' }); }
 });
@@ -1363,10 +1437,18 @@ router.get('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
 router.get('/:id/check-callback', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
   try {
     const contactId = req.params.id;
-    const existingCallback = await prisma.callback.findFirst({ where: { contactId } });
-    if (existingCallback) return res.json({ exists: true, callback: { ...existingCallback, _id: existingCallback.id } });
-
     const contact = await prisma.contact.findUnique({ where: { id: contactId } });
+    if (contact && !(await canAccessContactRecord(req.user, contact))) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+    const existingCallback = await prisma.callback.findFirst({ where: { contactId } });
+    if (existingCallback) {
+      if (!contact && !(await canAccessContactRecord(req.user, existingCallback))) {
+        return res.status(403).json({ error: 'Access denied.' });
+      }
+      return res.json({ exists: true, callback: { ...existingCallback, _id: existingCallback.id } });
+    }
+
     if (contact && contact.disposition === 'CallBack' && contact.callBackDt) {
       return res.json({
         exists: true,
@@ -1385,6 +1467,9 @@ router.put('/:id/status', verify, authorize(['superadmin', 'agent', 'tl', 'admin
   try {
     const contact = await prisma.contact.findUnique({ where: { id: req.params.id } });
     if (!contact) return res.status(404).json({ error: 'Contact not found' });
+    if (!(await canAccessContactRecord(req.user, contact))) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
     
     if (contact.status === 'Converted' && req.body.status && req.body.status !== 'Converted') {
       return res.status(400).json({ error: 'Cannot change status of a successfully converted lead' });
@@ -1495,6 +1580,9 @@ router.post('/:id/requeue', verify, authorize(['superadmin', 'agent', 'tl', 'adm
   try {
     const contact = await prisma.contact.findUnique({ where: { id: req.params.id } });
     if (!contact) return res.status(404).json({ error: 'Contact not found' });
+    if (!(await canAccessContactRecord(req.user, contact))) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
 
     const [hasAppt, hasCb] = await Promise.all([
       prisma.appointment.findFirst({ where: { contactId: contact.id } }),
@@ -1628,6 +1716,36 @@ router.get('/customer-360/:phone', verify, authorize(['superadmin', 'agent', 'tl
     }
 
     const likePattern = `%${targetNorm}`;
+    const sqlScopeParams = [likePattern];
+    let scopeSql = '';
+    const callerId = req.user._id || req.user.id;
+    if (req.user.role === 'admin') {
+      sqlScopeParams.push(callerId);
+      scopeSql = ` AND admin_id = $${sqlScopeParams.length}`;
+    } else if (req.user.role === 'tl') {
+      const tlAgentIds = await getTlAgentIds(req.user);
+      if (req.user.adminId) {
+        sqlScopeParams.push(req.user.adminId);
+        scopeSql += ` AND admin_id = $${sqlScopeParams.length}`;
+      }
+      if (tlAgentIds.length === 0) {
+        scopeSql += ' AND 1 = 0';
+      } else {
+        const ph = tlAgentIds.map((aid) => {
+          sqlScopeParams.push(aid);
+          return `$${sqlScopeParams.length}`;
+        }).join(', ');
+        scopeSql += ` AND assigned_to IN (${ph})`;
+      }
+    } else if (req.user.role === 'agent') {
+      if (req.user.adminId) {
+        sqlScopeParams.push(req.user.adminId);
+        scopeSql = ` AND admin_id = $${sqlScopeParams.length}`;
+      } else {
+        sqlScopeParams.push(callerId);
+        scopeSql = ` AND assigned_to = $${sqlScopeParams.length}`;
+      }
+    }
 
     const [rawContacts, rawLeads, rawCallbacks, rawAppointments] = await Promise.all([
       prisma.$queryRawUnsafe(`
@@ -1637,47 +1755,50 @@ router.get('/customer-360/:phone', verify, authorize(['superadmin', 'agent', 'tl
                last_modified as "lastModified", assigned_to as "assignedTo", 
                agent_name as "agentName", conversion_date as "conversionDate"
         FROM contacts
-        WHERE is_deleted = false AND (
+        WHERE is_deleted = false${scopeSql} AND (
           regexp_replace(fields->>'Phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'Mobile', '\\D', '', 'g') LIKE $1
         )
         LIMIT 100
-      `, likePattern),
+      `, ...sqlScopeParams),
       prisma.$queryRawUnsafe(`
         SELECT _id as id, contact_id as "contactId", fields, remarks, status, 
                lead_amount as "leadAmount", transaction_id as "transactionId", 
                created_at as "createdAt", last_modified as "lastModified", 
                assigned_to as "assignedTo", agent_name as "agentName"
         FROM leads
-        WHERE 
+        WHERE 1 = 1${scopeSql} AND (
           regexp_replace(fields->>'Phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'Mobile', '\\D', '', 'g') LIKE $1
+        )
         LIMIT 100
-      `, likePattern),
+      `, ...sqlScopeParams),
       prisma.$queryRawUnsafe(`
         SELECT _id as id, contact_id as "contactId", fields, remarks, 
                call_back_dt as "callBackDt", created_at as "createdAt", 
                assigned_to as "assignedTo", agent_name as "agentName"
         FROM callbacks
-        WHERE 
+        WHERE 1 = 1${scopeSql} AND (
           regexp_replace(fields->>'Phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'Mobile', '\\D', '', 'g') LIKE $1
+        )
         LIMIT 100
-      `, likePattern),
+      `, ...sqlScopeParams),
       prisma.$queryRawUnsafe(`
         SELECT _id as id, contact_id as "contactId", fields, remarks, 
                appointment_dt as "appointmentDt", created_at as "createdAt", 
                assigned_to as "assignedTo", agent_name as "agentName"
         FROM appointments
-        WHERE 
+        WHERE 1 = 1${scopeSql} AND (
           regexp_replace(fields->>'Phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'phone', '\\D', '', 'g') LIKE $1 OR
           regexp_replace(fields->>'Mobile', '\\D', '', 'g') LIKE $1
+        )
         LIMIT 100
-      `, likePattern)
+      `, ...sqlScopeParams)
     ]);
 
     const allRecords = [...rawContacts, ...rawLeads, ...rawCallbacks, ...rawAppointments];

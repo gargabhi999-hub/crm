@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../utils/api';
 import { useSocket } from '../contexts/SocketContext';
-import { Users as UsersIcon, Plus, Edit2, Shield, UserCheck, Search, X, Trash2 } from 'lucide-react';
+import { Users as UsersIcon, Plus, Edit2, Shield, UserCheck, Search, X, Trash2, Eye, EyeOff, Copy, Check, Building2 } from 'lucide-react';
 
 const Users = () => {
   const { user }   = useAuth();
@@ -10,6 +10,11 @@ const Users = () => {
   const [users,      setUsers]      = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('all');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [revealedPasswords, setRevealedPasswords] = useState({});
+  const [loadingPassId, setLoadingPassId] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
   const [isModalOpen,  setIsModalOpen]  = useState(false);
   const [editingUser,  setEditingUser]  = useState(null);
   const [formData,     setFormData]     = useState({ 
@@ -61,17 +66,69 @@ const Users = () => {
     };
   }, [isModalOpen, showActionModal, showReactivateModal]);
  
+  const isSuperAdmin = user?.role === 'superadmin';
+  const isAdmin = user?.role === 'admin';
+  const isTl = user?.role === 'tl';
+
   const tls     = users.filter(u => u.role === 'tl');
   const admins  = users.filter(u => u.role === 'admin');
   const agents  = users.filter(u => u.role === 'agent');
- 
+
+  const toggleRevealPassword = async (uid) => {
+    if (!isSuperAdmin) return;
+    if (revealedPasswords[uid] !== undefined) {
+      setRevealedPasswords(prev => {
+        const next = { ...prev };
+        delete next[uid];
+        return next;
+      });
+      return;
+    }
+    try {
+      setLoadingPassId(uid);
+      const res = await api.get(`/users/${uid}/password`);
+      setRevealedPasswords(prev => ({
+        ...prev,
+        [uid]: res.data?.hasStoredPassword ? res.data.password : null,
+      }));
+    } catch (err) {
+      alert(err.response?.data?.error || 'Could not retrieve password');
+    } finally {
+      setLoadingPassId(null);
+    }
+  };
+
+  const copyPassword = async (uid, value) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedId(uid);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
   const filtered = users
-    .filter(u => user?.role === 'superadmin' ? true : u.role !== 'admin')
+    .filter(u => isSuperAdmin ? u.role !== 'superadmin' : u.role !== 'admin')
+    .filter(u => {
+      if (!isSuperAdmin) return true;
+      if (companyFilter !== 'all' && u._id !== companyFilter && u.adminId !== companyFilter) {
+        return false;
+      }
+      if (roleFilter !== 'all' && u.role !== roleFilter) {
+        return false;
+      }
+      return true;
+    })
     .filter(u =>
-      u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.username.toLowerCase().includes(searchTerm.toLowerCase())
+      (u.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (u.username || '').toLowerCase().includes(searchTerm.toLowerCase())
     )
-    .sort((a, b) => (a.role === 'tl' && b.role === 'agent') ? -1 : (a.role === 'agent' && b.role === 'tl') ? 1 : 0);
+    .sort((a, b) => {
+      const order = { admin: 0, tl: 1, agent: 2 };
+      return (order[a.role] ?? 3) - (order[b.role] ?? 3);
+    });
  
   const openModal = (u = null) => {
     if (u) {
@@ -222,7 +279,7 @@ const Users = () => {
     agent: { label: 'Agent',     cls: 'badge-success' },
   };
 
-  if (user?.role !== 'superadmin' && user?.role !== 'admin') {
+  if (!['superadmin', 'admin', 'tl'].includes(user?.role)) {
     return (
       <div className="glass-panel" style={{ padding: 60, textAlign: 'center' }}>
         <Shield size={48} style={{ opacity: 0.15, margin: '0 auto 16px', display: 'block' }} />
@@ -240,25 +297,35 @@ const Users = () => {
           <h1 style={{ fontSize: 'var(--h1)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
             <UsersIcon size={20} color="var(--primary)" /> User Management
           </h1>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 4 }}>Manage team leads and agents</p>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 4 }}>
+            {isSuperAdmin
+              ? 'Manage all companies, admins, team leads, agents and inspect account passwords'
+              : isTl
+              ? 'View team leads and agents in your organization'
+              : 'Manage team leads and agents within your organization'}
+          </p>
         </div>
         <div>
-          {user?.role === 'superadmin' && (
+          {isSuperAdmin && (
             <button className="btn btn-danger" onClick={handleWipeUsers} style={{ padding: '10px 20px', marginRight: '10px' }}>
               <Trash2 size={16} /> Wipe All Users
             </button>
           )}
-          <button id="add-user-btn" className="btn btn-primary" onClick={() => openModal()} style={{ padding: '10px 20px' }}>
-            <Plus size={16} /> Add User
-          </button>
+          {(isSuperAdmin || isAdmin) && (
+            <button id="add-user-btn" className="btn btn-primary" onClick={() => openModal()} style={{ padding: '10px 20px' }}>
+              <Plus size={16} /> {isSuperAdmin ? 'Add Admin' : 'Add User'}
+            </button>
+          )}
         </div>
       </div>
 
       <div className="grid-stats" style={{ marginBottom: 20 }}>
-        <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 36, height: 36, background: 'rgba(245,158,11,0.12)', color: '#f59e0b', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Shield size={16} /></div>
-          <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{admins.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Admins</div></div>
-        </div>
+        {isSuperAdmin && (
+          <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ width: 36, height: 36, background: 'rgba(245,158,11,0.12)', color: '#f59e0b', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Shield size={16} /></div>
+            <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{admins.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Admins</div></div>
+          </div>
+        )}
         <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{ width: 36, height: 36, background: 'var(--primary-light)', color: 'var(--primary)', borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UserCheck size={16} /></div>
           <div><div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{tls.length}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>Team Leads</div></div>
@@ -269,12 +336,43 @@ const Users = () => {
         </div>
       </div>
 
-      <div className="glass-panel" style={{ marginBottom: 20, padding: 12 }}>
-        <div style={{ position: 'relative' }}>
+      <div className="glass-panel" style={{ marginBottom: 20, padding: 12, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ position: 'relative', flex: '1 1 240px' }}>
           <Search size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
           <input type="text" className="input-field" placeholder="Search by name or username…" style={{ paddingLeft: 36, marginBottom: 0 }}
             value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
         </div>
+        {isSuperAdmin && (
+          <>
+            <div style={{ position: 'relative', flex: '0 1 240px' }}>
+              <Building2 size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+              <select
+                className="input-field"
+                style={{ paddingLeft: 34, marginBottom: 0 }}
+                value={companyFilter}
+                onChange={e => setCompanyFilter(e.target.value)}
+              >
+                <option value="all">All Companies (All Admins)</option>
+                {admins.map(a => (
+                  <option key={a._id} value={a._id}>{a.name} (@{a.username})</option>
+                ))}
+              </select>
+            </div>
+            <div style={{ flex: '0 1 160px' }}>
+              <select
+                className="input-field"
+                style={{ marginBottom: 0 }}
+                value={roleFilter}
+                onChange={e => setRoleFilter(e.target.value)}
+              >
+                <option value="all">All Roles</option>
+                <option value="admin">Admins</option>
+                <option value="tl">Team Leads</option>
+                <option value="agent">Agents</option>
+              </select>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Table */}
@@ -286,30 +384,33 @@ const Users = () => {
                 <th>User</th>
                 <th>Role</th>
                 <th>Status</th>
-                <th>Reports To</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th>{isSuperAdmin ? 'Company / Reports To' : 'Reports To'}</th>
+                {isSuperAdmin && <th>Password</th>}
+                {(isSuperAdmin || isAdmin) && <th style={{ textAlign: 'right' }}>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <tr key={i}>
-                    {Array.from({ length: 5 }).map((_, j) => (
+                    {Array.from({ length: isSuperAdmin ? 6 : isAdmin ? 5 : 4 }).map((_, j) => (
                       <td key={j}><div className="skeleton" style={{ height: 14, width: '80%', borderRadius: 6 }} /></td>
                     ))}
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
-                <tr><td colSpan="5" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No users found</td></tr>
+                <tr><td colSpan={isSuperAdmin ? 6 : isAdmin ? 5 : 4} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No users found</td></tr>
               ) : filtered.map(u => {
                 const tl = tls.find(t => t._id === u.tlId);
                 const admin = admins.find(a => a._id === u.adminId);
                 const rs = roleStyles[u.role] || roleStyles.agent;
+                const hasRevealed = revealedPasswords[u._id] !== undefined;
+                const revealedVal = revealedPasswords[u._id];
 
                 let reportsTo = '—';
-                if (u.role === 'admin') reportsTo = 'SuperAdmin';
-                else if (u.role === 'tl') reportsTo = admin?.name || 'SuperAdmin';
-                else if (u.role === 'agent') reportsTo = tl?.name || 'Unassigned';
+                if (u.role === 'admin') reportsTo = 'Company Root (SuperAdmin)';
+                else if (u.role === 'tl') reportsTo = admin?.name || 'Company Admin';
+                else if (u.role === 'agent') reportsTo = isSuperAdmin && admin ? `${tl?.name || 'Unassigned'} · ${admin.name}` : (tl?.name || 'Unassigned');
 
                 return (
                   <tr key={u._id}>
@@ -329,17 +430,59 @@ const Users = () => {
                     </td>
                     <td><span className={`badge ${rs.cls}`}>{rs.label}</span></td>
                     <td><span className={`badge ${u.active ? 'badge-success' : 'badge-danger'}`}>{u.active ? 'Active' : 'Inactive'}</span></td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>{reportsTo}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                        <button className="btn btn-outline btn-icon" onClick={() => openModal(u)} title="Edit"><Edit2 size={15} /></button>
-                        {user?.role === 'superadmin' && u.role !== 'superadmin' && (
-                          <button className="btn btn-outline btn-icon" style={{ color: 'var(--danger)', borderColor: 'var(--danger-light)' }} onClick={() => handleDelete(u._id)} title="Delete User">
-                            <Trash2 size={15} />
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{reportsTo}</td>
+                    {isSuperAdmin && (
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {hasRevealed ? (
+                            revealedVal ? (
+                              <>
+                                <code style={{ fontSize: '0.78rem', background: 'rgba(99,102,241,0.08)', padding: '3px 7px', borderRadius: 6, color: 'var(--text-primary)', fontWeight: 700 }}>
+                                  {revealedVal}
+                                </code>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline btn-icon"
+                                  style={{ width: 28, height: 28 }}
+                                  onClick={() => copyPassword(u._id, revealedVal)}
+                                  title="Copy Password"
+                                >
+                                  {copiedId === u._id ? <Check size={13} color="var(--success)" /> : <Copy size={13} />}
+                                </button>
+                              </>
+                            ) : (
+                              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                Not recorded yet (updates on reset/login)
+                              </span>
+                            )
+                          ) : (
+                            <span style={{ fontSize: '0.82rem', letterSpacing: 2, color: 'var(--text-muted)' }}>••••••••</span>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-icon"
+                            style={{ width: 28, height: 28 }}
+                            onClick={() => toggleRevealPassword(u._id)}
+                            disabled={loadingPassId === u._id}
+                            title={hasRevealed ? 'Hide Password' : 'View Password'}
+                          >
+                            {hasRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
                           </button>
-                        )}
-                      </div>
-                    </td>
+                        </div>
+                      </td>
+                    )}
+                    {(isSuperAdmin || isAdmin) && (
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                          <button className="btn btn-outline btn-icon" onClick={() => openModal(u)} title="Edit"><Edit2 size={15} /></button>
+                          {isSuperAdmin && u.role !== 'superadmin' && (
+                            <button className="btn btn-outline btn-icon" style={{ color: 'var(--danger)', borderColor: 'var(--danger-light)' }} onClick={() => handleDelete(u._id)} title="Delete User">
+                              <Trash2 size={15} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -401,7 +544,7 @@ const Users = () => {
                   <label>Assign to Team Lead</label>
                   <select className="input-field" value={formData.tlId} onChange={e => setFormData(p => ({ ...p, tlId: e.target.value }))}>
                     <option value="">-- Select Team Lead --</option>
-                    {tls.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
+                    {tls.filter(t => !editingUser?.adminId || t.adminId === editingUser.adminId).map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
                   </select>
                 </div>
               )}

@@ -32,6 +32,8 @@ import ContactsScreen from '../shared/screens/ContactsScreen';
 import ScheduleScreen from '../shared/screens/ScheduleScreen';
 import UploadScreen from '../shared/screens/UploadScreen';
 import ReportsScreen from '../shared/screens/ReportsScreen';
+import UsersScreen from '../shared/screens/UsersScreen';
+import AgentLogsScreen from '../shared/screens/AgentLogsScreen';
 import ProfileScreen from '../shared/screens/ProfileScreen';
 import {
   LayoutDashboard,
@@ -42,6 +44,8 @@ import {
   UploadCloud,
   BarChart2,
   UserCircle,
+  Users,
+  Activity,
 } from 'lucide-react-native';
 
 const Tab = createBottomTabNavigator();
@@ -64,18 +68,40 @@ const TLToolsScreen = ({ activeSubTab }) => {
           onPress={() => setSubTab('upload')}
           style={[styles.subTabBtn, subTab === 'upload' && styles.subTabActive]}
         >
-          <UploadCloud size={15} color={subTab === 'upload' ? '#fff' : COLORS.textSecondary} />
-          <Text style={[styles.subTabTxt, subTab === 'upload' && styles.subTabTxtActive]}>Data Import</Text>
+          <UploadCloud size={14} color={subTab === 'upload' ? '#fff' : COLORS.textSecondary} />
+          <Text style={[styles.subTabTxt, subTab === 'upload' && styles.subTabTxtActive]}>Import</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setSubTab('reports')}
           style={[styles.subTabBtn, subTab === 'reports' && styles.subTabActive]}
         >
-          <BarChart2 size={15} color={subTab === 'reports' ? '#fff' : COLORS.textSecondary} />
+          <BarChart2 size={14} color={subTab === 'reports' ? '#fff' : COLORS.textSecondary} />
           <Text style={[styles.subTabTxt, subTab === 'reports' && styles.subTabTxtActive]}>Reports</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setSubTab('users')}
+          style={[styles.subTabBtn, subTab === 'users' && styles.subTabActive]}
+        >
+          <Users size={14} color={subTab === 'users' ? '#fff' : COLORS.textSecondary} />
+          <Text style={[styles.subTabTxt, subTab === 'users' && styles.subTabTxtActive]}>Team</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setSubTab('logs')}
+          style={[styles.subTabBtn, subTab === 'logs' && styles.subTabActive]}
+        >
+          <Activity size={14} color={subTab === 'logs' ? '#fff' : COLORS.textSecondary} />
+          <Text style={[styles.subTabTxt, subTab === 'logs' && styles.subTabTxtActive]}>Logs</Text>
+        </TouchableOpacity>
       </View>
-      {subTab === 'upload' ? <UploadScreen /> : <ReportsScreen />}
+      {subTab === 'upload' ? (
+        <UploadScreen />
+      ) : subTab === 'reports' ? (
+        <ReportsScreen />
+      ) : subTab === 'users' ? (
+        <UsersScreen />
+      ) : (
+        <AgentLogsScreen />
+      )}
     </View>
   );
 };
@@ -401,6 +427,8 @@ const StaffShell = () => {
         { key: 'Schedule', route: 'Schedule', label: 'Schedule & Hung Up', icon: Calendar },
         { key: 'Upload', route: 'Tools', subTab: 'upload', label: 'Data Import', icon: UploadCloud },
         { key: 'Reports', route: 'Tools', subTab: 'reports', label: 'Reports', icon: BarChart2 },
+        { key: 'Users', route: 'Tools', subTab: 'users', label: 'Team Users', icon: Users },
+        { key: 'Logs', route: 'Tools', subTab: 'logs', label: 'Agent Logs', icon: Activity },
         { key: 'Profile', route: 'Profile', label: 'My Profile & Stats', icon: UserCircle },
       ]
     : [
