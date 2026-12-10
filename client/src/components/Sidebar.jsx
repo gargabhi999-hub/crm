@@ -60,29 +60,32 @@ const Sidebar = ({ isOpen, onClose }) => {
         onMouseLeave={() => setIsHovered(false)}
         style={{
           width: sidebarWidth,
-          height: '100vh',
+          height: '100dvh',
+          maxHeight: '100%',
           background: 'linear-gradient(180deg, #070d1f 0%, #0b224f 42%, #0c4d78 82%, #172554 100%)',
           borderRight: '1px solid rgba(56, 189, 248, 0.20)',
           boxShadow: isHovered && !isOpen ? '12px 0 34px rgba(7, 13, 31, 0.34)' : '4px 0 18px rgba(7, 13, 31, 0.14)',
           position: 'fixed',
           left: 0,
           top: 0,
+          bottom: 0,
           zIndex: 1100,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s ease, transform 0.3s ease',
+          transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         {/* Header */}
         <div
           style={{
-            padding: expanded ? '16px 18px' : '16px 0',
+            padding: expanded ? 'calc(14px + env(safe-area-inset-top, 0px)) 18px 14px' : 'calc(14px + env(safe-area-inset-top, 0px)) 0 14px',
             borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
             display: 'flex',
             justifyContent: expanded ? 'space-between' : 'center',
             alignItems: 'center',
-            minHeight: 68,
+            minHeight: 64,
+            flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -107,8 +110,24 @@ const Sidebar = ({ isOpen, onClose }) => {
             )}
           </div>
           {isOpen && (
-            <button className="mobile-close-btn" onClick={onClose} style={{ display: 'none', background: 'none', border: 'none', cursor: 'pointer', color: '#e2e8f0' }}>
-              <X size={20} />
+            <button
+              className="mobile-close-btn"
+              onClick={onClose}
+              aria-label="Close sidebar"
+              style={{
+                display: 'none',
+                background: 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(148,163,184,0.22)',
+                borderRadius: 8,
+                width: 32,
+                height: 32,
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: '#e2e8f0',
+              }}
+            >
+              <X size={18} />
             </button>
           )}
         </div>
@@ -123,6 +142,7 @@ const Sidebar = ({ isOpen, onClose }) => {
             gap: 12,
             background: 'rgba(255, 255, 255, 0.06)',
             borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+            flexShrink: 0,
           }}
         >
           <div
@@ -161,9 +181,12 @@ const Sidebar = ({ isOpen, onClose }) => {
           className="simple-nav-scroll"
           style={{
             flex: 1,
-            padding: '12px 10px',
+            minHeight: 0,
+            padding: '10px',
             overflowY: 'auto',
             overflowX: 'hidden',
+            overscrollBehavior: 'contain',
+            WebkitOverflowScrolling: 'touch',
           }}
         >
           {filteredItems.map((item) => {
@@ -200,13 +223,16 @@ const Sidebar = ({ isOpen, onClose }) => {
 
         {/* Logout Button */}
         <div
+          className="sidebar-logout-footer"
           style={{
-            padding: expanded ? '14px 16px' : '14px 10px',
+            padding: expanded ? '12px 16px calc(14px + env(safe-area-inset-bottom, 0px))' : '12px 10px calc(14px + env(safe-area-inset-bottom, 0px))',
             borderTop: '1px solid rgba(148, 163, 184, 0.16)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: expanded ? 'stretch' : 'center',
             gap: 8,
+            flexShrink: 0,
+            background: 'rgba(7, 13, 31, 0.28)',
           }}
         >
           <button
@@ -255,14 +281,20 @@ const Sidebar = ({ isOpen, onClose }) => {
         }
         @media (max-width: 1024px) {
           .simple-sidebar {
-            width: 260px !important;
-            transform: translateX(-100%);
+            width: min(272px, 82vw) !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            max-height: 100% !important;
+            transform: translate3d(-100%, 0, 0);
           }
           .simple-sidebar.open {
-            transform: translateX(0);
+            transform: translate3d(0, 0, 0);
           }
           .mobile-close-btn {
-            display: block !important;
+            display: inline-flex !important;
+          }
+          .sidebar-logout-footer {
+            padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
           }
         }
       `}</style>

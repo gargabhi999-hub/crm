@@ -13,6 +13,7 @@ import {
 import SuperAdminDashboard from './SuperAdminDashboard';
 import BreakTimerOverlay from '../components/BreakTimerOverlay';
 import PageHeader from '../components/PageHeader';
+import RightDrawer from '../components/RightDrawer';
 
 /* ─────────────────────────────────────────
    SKELETON LOADER
@@ -729,39 +730,37 @@ const Dashboard = () => {
         </div>
       )}
 
-      {showAdminSettings && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !savingSettings && setShowAdminSettings(false)}>
-          <div className="modal-box">
-            <div className="modal-header">
-              <h2>Admin Settings</h2>
-              <button className="btn btn-ghost btn-icon" onClick={() => setShowAdminSettings(false)}><X size={18} /></button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', paddingTop: 6 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="input-group" style={{ marginBottom: 0 }}>
-                  <label>Receiver Email for Converted Leads *</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    value={receiverMail}
-                    onChange={e => setReceiverMail(e.target.value)}
-                    placeholder="admin@example.com, backup@example.com"
-                  />
-                  <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                    Whenever a lead is successfully converted by an agent under you, an email with the transaction details will be sent to this address. (Separate multiple emails with commas; the first will be the main receiver and the rest will be CC'd).
-                  </p>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
-                <button className="btn btn-outline" onClick={() => setShowAdminSettings(false)} disabled={savingSettings}>Cancel</button>
-                <button className="btn btn-primary" onClick={saveAdminSettings} disabled={savingSettings}>
-                  {savingSettings ? 'Saving...' : 'Save Settings'}
-                </button>
-              </div>
-            </div>
+      <RightDrawer
+        isOpen={showAdminSettings}
+        onClose={() => setShowAdminSettings(false)}
+        disableClose={savingSettings}
+        title="Admin Settings"
+        icon={<Settings size={20} />}
+        footer={
+          <>
+            <button className="btn btn-outline" onClick={() => setShowAdminSettings(false)} disabled={savingSettings}>Cancel</button>
+            <button className="btn btn-primary" onClick={saveAdminSettings} disabled={savingSettings}>
+              {savingSettings ? 'Saving...' : 'Save Settings'}
+            </button>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="input-group" style={{ marginBottom: 0 }}>
+            <label>Receiver Email for Converted Leads *</label>
+            <input
+              type="text"
+              className="input-field"
+              value={receiverMail}
+              onChange={e => setReceiverMail(e.target.value)}
+              placeholder="admin@example.com, backup@example.com"
+            />
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5 }}>
+              Whenever a lead is successfully converted by an agent under you, an email with the transaction details will be sent to this address. (Separate multiple emails with commas; the first will be the main receiver and the rest will be CC'd).
+            </p>
           </div>
         </div>
-      )}
+      </RightDrawer>
 
 
 

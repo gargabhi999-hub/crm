@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { Calendar, Clock, Phone, ChevronRight, Bell, User, AlertTriangle, X, Check, Trash2, FileSpreadsheet, ChevronLeft, RotateCw } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import RightDrawer from '../components/RightDrawer';
 import './MyLeads.css';
 
 const MyAppointments = () => {
@@ -476,46 +477,40 @@ const MyAppointments = () => {
       )}
 
       {/* Confirmation Drawer */}
-      {showModal && selectedApp && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowModal(false)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#d97706' }}>
-                <AlertTriangle size={18} /> Appointment Time Validation
-              </h2>
-              <button className="btn btn-ghost btn-icon" onClick={() => setShowModal(false)}><X size={18} /></button>
-            </div>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', paddingTop: 8 }}>
-              <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
-                <div style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-                  <AlertTriangle size={28} />
-                </div>
-                <strong style={{ color: 'var(--text-primary)' }}>{selectedApp?.fields?.Name || selectedApp?.fields?.name || 'This lead'}</strong> has an appointment scheduled for:
-                <div style={{ backgroundColor: 'var(--bg-surface-2)', padding: '14px 16px', borderRadius: '12px', margin: '16px 0', border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--primary)' }}>
-                    {new Date(selectedApp.appointmentDt).toLocaleString('en-IN', {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}
-                  </div>
-                </div>
-                The appointment time has not yet arrived. Do you want to add this contact back to your workflow queue anyway?
-              </div>
-              <div style={{ display: 'flex', gap: 10, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-                <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setShowModal(false)}>
-                  <X size={15} /> No, Cancel
-                </button>
-                <button className="btn btn-primary" style={{ flex: 1 }} onClick={confirmContactNow}>
-                  <Check size={15} /> Add to Workflow
-                </button>
+      <RightDrawer
+        isOpen={showModal && !!selectedApp}
+        onClose={() => setShowModal(false)}
+        title="Appointment Time Validation"
+        icon={<AlertTriangle size={20} style={{ color: '#d97706' }} />}
+        footer={
+          <>
+            <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setShowModal(false)}>
+              <X size={15} /> No, Cancel
+            </button>
+            <button className="btn btn-primary" style={{ flex: 1 }} onClick={confirmContactNow}>
+              <Check size={15} /> Add to Workflow
+            </button>
+          </>
+        }
+      >
+        {selectedApp && (
+          <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+            <strong style={{ color: 'var(--text-primary)' }}>{selectedApp?.fields?.Name || selectedApp?.fields?.name || 'This lead'}</strong> has an appointment scheduled for:
+            <div style={{ backgroundColor: 'var(--bg-surface-2)', padding: '14px 16px', borderRadius: '12px', margin: '16px 0', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--primary)' }}>
+                {new Date(selectedApp.appointmentDt).toLocaleString('en-IN', {
+                  weekday: 'short',
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })}
               </div>
             </div>
+            The appointment time has not yet arrived. Do you want to add this contact back to your workflow queue anyway?
           </div>
-        </div>
-      )}
+        )}
+      </RightDrawer>
 
       <style>{`
         .appt-card {

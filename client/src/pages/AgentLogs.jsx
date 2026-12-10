@@ -422,7 +422,7 @@ const AgentLogs = () => {
       </div>
 
       {/* Logs Table Panel (Excel Grid Theme) */}
-      <div className="excel-spreadsheet-window" style={{ height: 'auto', maxHeight: 'calc(100vh - 230px)', minHeight: 400 }}>
+      <div className="excel-spreadsheet-window" style={{ height: 'auto', maxHeight: 'calc(100dvh - 230px)', minHeight: 400 }}>
         <div className="excel-sheet-toolbar">
           <div className="excel-sheet-toolbar-header">
             <div className="excel-sheet-toolbar-left">

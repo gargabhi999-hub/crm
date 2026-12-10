@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { X, Plus, Calendar, MessageSquare, CreditCard, RotateCw, User, Phone, Mail, Award, DollarSign } from 'lucide-react';
+import { Plus, Calendar, MessageSquare, CreditCard, RotateCw, User, Phone, Mail, Award, DollarSign } from 'lucide-react';
 import api from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import RightDrawer from './RightDrawer';
 
 const CreateLeadModal = ({ onClose, onSave, submitting }) => {
   const { user } = useAuth();
@@ -64,25 +64,16 @@ const CreateLeadModal = ({ onClose, onSave, submitting }) => {
     onSave(payload);
   };
 
-  return createPortal(
-    <div className="create-lead-overlay" onClick={onClose}>
-      <div className="create-lead-content" onClick={e => e.stopPropagation()}>
-        <div className="create-lead-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="status-icon-wrapper" style={{ background: 'var(--primary-glow)', color: 'var(--primary)' }}>
-              <Plus size={24} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900 }}>Create New Lead</h3>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>Manually insert a successful conversion or callback</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="create-lead-close">
-            <X size={20} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="create-lead-body">
+  return (
+    <RightDrawer
+      isOpen={true}
+      onClose={onClose}
+      disableClose={submitting}
+      title="Create New Lead"
+      subtitle="Manually insert a successful conversion or callback"
+      icon={<Plus size={22} />}
+    >
+      <form onSubmit={handleSubmit}>
           
           {/* Main Fields Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -260,117 +251,14 @@ const CreateLeadModal = ({ onClose, onSave, submitting }) => {
             />
           </div>
 
-          <div className="create-lead-footer">
+          <div style={{ marginTop: 20, display: 'flex', gap: 12, justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 16 }}>
             <button type="button" onClick={onClose} className="btn btn-outline" disabled={submitting}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
               {submitting ? <RotateCw className="animate-spin" size={18} /> : 'Create Lead'}
             </button>
           </div>
         </form>
-      </div>
-
-      <style>{`
-        .create-lead-overlay {
-          position: fixed;
-          inset: 0;
-          width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          background: rgba(15, 23, 42, 0.56);
-          backdrop-filter: blur(8px);
-          display: flex;
-          align-items: stretch;
-          justify-content: flex-end;
-          z-index: 1000000;
-          padding: 0;
-          overflow: hidden;
-          box-sizing: border-box;
-          animation: createLeadFadeIn 0.2s ease-out;
-        }
-        
-        .create-lead-content {
-          background: var(--bg-surface);
-          width: clamp(380px, 36vw, 540px);
-          max-width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          max-height: 100dvh;
-          border-radius: 20px 0 0 20px;
-          box-shadow: -18px 0 48px -12px rgba(7, 13, 31, 0.28);
-          border-left: 1px solid var(--border);
-          margin: 0;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          animation: drawerSlideInRight 0.26s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        .create-lead-header {
-          padding: 18px 22px;
-          border-bottom: 1px solid var(--border);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          background: var(--bg-surface-2);
-          flex-shrink: 0;
-        }
-
-        .create-lead-close {
-          background: none;
-          border: none;
-          color: var(--text-muted);
-          cursor: pointer;
-          padding: 8px;
-          border-radius: 10px;
-          transition: all 0.2s;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        
-        .create-lead-close:hover {
-          background: rgba(37, 99, 235, 0.08);
-          color: var(--text-primary);
-        }
-
-        .create-lead-body {
-          padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px));
-          flex: 1;
-          min-height: 0;
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          -webkit-overflow-scrolling: touch;
-        }
-
-        .create-lead-footer {
-          margin-top: 20px;
-          display: flex;
-          gap: 12px;
-          justify-content: flex-end;
-          border-top: 1px solid var(--border);
-          padding-top: 16px;
-        }
-
-        @media (max-width: 1024px) {
-          .create-lead-content { width: min(74vw, 540px); }
-        }
-        @media (max-width: 640px) {
-          .create-lead-content {
-            width: 100vw;
-            border-left: none;
-            border-radius: 0;
-          }
-          .create-lead-header { padding: 15px 16px; }
-          .create-lead-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
-        }
-
-        @keyframes createLeadFadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-      `}</style>
-    </div>,
-    document.body
+    </RightDrawer>
   );
 };
 

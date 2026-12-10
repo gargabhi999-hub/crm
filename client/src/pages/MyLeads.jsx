@@ -12,6 +12,7 @@ import WhatsAppIcon from '../components/WhatsAppIcon';
 import CreateLeadModal from '../components/CreateLeadModal';
 import LeadDetailModal from '../components/LeadDetailModal';
 import PageHeader from '../components/PageHeader';
+import RightDrawer from '../components/RightDrawer';
 import './SuperAdminDashboard.css';
 import './MyLeads.css';
 
@@ -2023,36 +2024,30 @@ const MyLeads = () => {
       )}
 
       {/* ── HISTORY DRAWER ── */}
-      {historyContact && createPortal(
-        <div className="status-modal-overlay" onClick={() => { setHistoryContact(null); setSelectedHistoryIds([]); restoreScrollPosition(); }} style={{ zIndex: 1000000 }}>
-          <div className="status-modal-content" onClick={e => e.stopPropagation()}>
-            <div className="status-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div className="status-icon-wrapper" style={{ background: '#8b5cf615', color: '#8b5cf6', width: 50, height: 50, minWidth: 50, borderRadius: 14 }}>
-                  <TrendingUp size={28} />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 900 }}>Conversion History</h3>
-                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>{historyContact.name} ({historyContact.phone})</p>
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                {(user?.role === 'admin' || user?.role === 'superadmin') && selectedHistoryIds.length > 0 && (
-                  <button 
-                    className="btn btn-danger" 
-                    onClick={handleHistoryBulkDelete}
-                    style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 6 }}
-                  >
-                    <Trash2 size={14} /> Delete ({selectedHistoryIds.length})
-                  </button>
-                )}
-                <button onClick={() => { setHistoryContact(null); setSelectedHistoryIds([]); restoreScrollPosition(); }} className="status-modal-close">
-                  <X size={20} />
-                </button>
-              </div>
-            </div>
-
-            <div className="status-modal-body">
+      <RightDrawer
+        isOpen={!!historyContact}
+        onClose={() => { setHistoryContact(null); setSelectedHistoryIds([]); restoreScrollPosition(); }}
+        wide
+        title="Conversion History"
+        subtitle={historyContact ? `${historyContact.name} (${historyContact.phone})` : ''}
+        icon={<TrendingUp size={20} style={{ color: '#8b5cf6' }} />}
+        headerActions={
+          (user?.role === 'admin' || user?.role === 'superadmin') && selectedHistoryIds.length > 0 ? (
+            <button
+              className="btn btn-danger"
+              onClick={handleHistoryBulkDelete}
+              style={{ padding: '6px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <Trash2 size={14} /> Delete ({selectedHistoryIds.length})
+            </button>
+          ) : null
+        }
+        footer={
+          <button onClick={() => { setHistoryContact(null); setSelectedHistoryIds([]); restoreScrollPosition(); }} className="btn btn-primary" style={{ width: '100%' }}>
+            Close History
+          </button>
+        }
+      >
               {historyLoading ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {Array.from({ length: 3 }).map((_, idx) => (
@@ -2223,15 +2218,7 @@ const MyLeads = () => {
                   })}
                 </div>
               )}
-            </div>
-
-            <div className="status-modal-footer">
-              <button onClick={() => setHistoryContact(null)} className="btn btn-primary" style={{ width: '100%' }}>Close History</button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      </RightDrawer>
 
       {showCreateModal && (
         <CreateLeadModal
@@ -2245,55 +2232,46 @@ const MyLeads = () => {
       )}
 
       {/* ── DUPLICATE WARNING DRAWER ── */}
-      {duplicateLead && createPortal(
-        <div className="status-modal-overlay" style={{ zIndex: 1000015 }} onClick={() => setDuplicateLead(null)}>
-          <div className="status-modal-content" style={{ borderLeft: '2px solid var(--danger)' }} onClick={e => e.stopPropagation()}>
-            <div className="status-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '24px 24px 16px', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div className="status-icon-wrapper" style={{ background: '#ef444415', color: '#ef4444', width: 56, height: 56, minWidth: 56, borderRadius: 14 }}>
-                  <AlertTriangle size={32} />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: '#ef4444' }}>Duplicate Lead Detected!</h3>
-                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>Potential duplicate record found in the database</p>
-                </div>
-              </div>
-              <button onClick={() => setDuplicateLead(null)} className="status-modal-close">
-                <X size={20} />
-              </button>
+      <RightDrawer
+        isOpen={!!duplicateLead}
+        onClose={() => setDuplicateLead(null)}
+        zIndex={1000015}
+        title="Duplicate Lead Detected!"
+        subtitle="Potential duplicate record found in the database"
+        icon={<AlertTriangle size={20} style={{ color: '#ef4444' }} />}
+        panelStyle={{ borderLeft: '2px solid var(--danger)' }}
+        footer={
+          <button onClick={() => setDuplicateLead(null)} className="btn btn-danger" style={{ width: '100%' }}>
+            I Acknowledge
+          </button>
+        }
+      >
+        {duplicateLead && (
+          <>
+            <div className="glass-panel" style={{ padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.15)', borderRadius: 16, marginBottom: 16 }}>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                A lead has been successfully created. However, our system detected that <strong>{duplicateLead.duplicates.length} duplicate lead(s)</strong> already exist for the <strong>same contact</strong>, on the <strong>same date and time</strong>, with the <strong>same transaction ID</strong> under your company.
+              </p>
             </div>
 
-            <div className="status-modal-body" style={{ padding: 24 }}>
-              <div className="glass-panel" style={{ padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.15)', borderRadius: 16, marginBottom: 16 }}>
-                <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  A lead has been successfully created. However, our system detected that <strong>{duplicateLead.duplicates.length} duplicate lead(s)</strong> already exist for the <strong>same contact</strong>, on the <strong>same date and time</strong>, with the <strong>same transaction ID</strong> under your company.
-                </p>
-              </div>
-
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>Pre-existing Duplicate Lead(s):</h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '200px', overflowY: 'auto' }}>
-                {(Array.isArray(duplicateLead.duplicates) ? duplicateLead.duplicates : []).map((d, index) => (
-                  <div key={d.id || index} style={{ padding: '12px 16px', background: 'var(--bg-surface-2)', borderRadius: 12, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>Handled by: {d.agentName}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>Created at: {new Date(d.createdAt).toLocaleString()}</div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '0.95rem', fontWeight: 900, color: 'var(--success)' }}>₹{(d.leadAmount || 0).toLocaleString()}</div>
-                      <span className={`badge ${d.status === 'Converted' ? 'badge-success' : 'badge-primary'}`} style={{ fontSize: '0.65rem', marginTop: 4, display: 'inline-block' }}>{d.status}</span>
-                    </div>
+            <h4 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>Pre-existing Duplicate Lead(s):</h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {(Array.isArray(duplicateLead.duplicates) ? duplicateLead.duplicates : []).map((d, index) => (
+                <div key={d.id || index} style={{ padding: '12px 16px', background: 'var(--bg-surface-2)', borderRadius: 12, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>Handled by: {d.agentName}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>Created at: {new Date(d.createdAt).toLocaleString()}</div>
                   </div>
-                ))}
-              </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '0.95rem', fontWeight: 900, color: 'var(--success)' }}>₹{(d.leadAmount || 0).toLocaleString()}</div>
+                    <span className={`badge ${d.status === 'Converted' ? 'badge-success' : 'badge-primary'}`} style={{ fontSize: '0.65rem', marginTop: 4, display: 'inline-block' }}>{d.status}</span>
+                  </div>
+                </div>
+              ))}
             </div>
-
-            <div className="status-modal-footer" style={{ padding: '0 24px 24px' }}>
-              <button onClick={() => setDuplicateLead(null)} className="btn btn-danger" style={{ width: '100%', padding: '12px 0', borderRadius: 12 }}>I Acknowledge</button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          </>
+        )}
+      </RightDrawer>
 
       {/* ── CHARITY CONFIRM MODAL ── */}
       {charityConfirmLead && (

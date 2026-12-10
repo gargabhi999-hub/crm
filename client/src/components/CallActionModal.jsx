@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { X, PhoneCall, Star, Calendar, XCircle, RotateCw, Image } from 'lucide-react';
+import { PhoneCall, Star, Calendar, XCircle, RotateCw, Image } from 'lucide-react';
 import api from '../utils/api';
+import RightDrawer from './RightDrawer';
 
 const CallActionModal = ({ lead, onClose, onSubmit }) => {
   const [action, setAction] = useState(null); // 'Lead', 'Followup', 'Not Interested'
@@ -98,25 +98,17 @@ const CallActionModal = ({ lead, onClose, onSubmit }) => {
     });
   };
 
-  return createPortal(
-    <div className="call-modal-overlay" onClick={onClose}>
-      <div className="call-modal-content" onClick={e => e.stopPropagation()}>
-        <div className="call-modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="status-icon-wrapper" style={{ background: '#3b82f615', color: '#3b82f6' }}>
-              <PhoneCall size={24} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900 }}>Log Call Action</h3>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>{lead.fields?.Name || 'Lead'}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="call-modal-close">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="call-modal-body">
+  return (
+    <RightDrawer
+      isOpen={true}
+      onClose={onClose}
+      disableClose={submitting}
+      zIndex={1000010}
+      title="Log Call Action"
+      subtitle={lead.fields?.Name || 'Lead'}
+      icon={<PhoneCall size={20} style={{ color: '#3b82f6' }} />}
+    >
+      <div>
           {!action ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <p style={{ margin: '0 0 16px 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
@@ -236,48 +228,9 @@ const CallActionModal = ({ lead, onClose, onSubmit }) => {
               </div>
             </form>
           )}
-        </div>
       </div>
 
       <style>{`
-        .call-modal-overlay {
-          position: fixed;
-          inset: 0;
-          width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          background: rgba(15, 23, 42, 0.56);
-          backdrop-filter: blur(8px);
-          display: flex;
-          align-items: stretch;
-          justify-content: flex-end;
-          z-index: 1000010;
-          padding: 0;
-          overflow: hidden;
-          box-sizing: border-box;
-        }
-        .call-modal-content {
-          background: var(--bg-surface);
-          width: clamp(380px, 35vw, 520px);
-          max-width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          max-height: 100dvh;
-          border-left: 1px solid var(--border);
-          border-radius: 20px 0 0 20px;
-          box-shadow: -18px 0 48px -12px rgba(7, 13, 31, 0.28);
-          margin: 0;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          animation: drawerSlideInRight 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .call-modal-header { padding: 18px 22px; border-bottom: 1px solid var(--border); background: var(--bg-surface-2); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
-        .call-modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 8px; border-radius: 10px; transition: all 0.2s; }
-        .call-modal-close:hover { background: var(--bg-surface-2); color: var(--text-primary); }
-        .call-modal-body { padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px)); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-        .call-modal-footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; gap: 12px; }
-        
         .action-choice-btn {
           display: flex; align-items: center; gap: 16px; width: 100%; padding: 18px 20px;
           border-radius: 16px; border: 2px solid transparent; background: var(--bg-surface-2);
@@ -287,17 +240,9 @@ const CallActionModal = ({ lead, onClose, onSubmit }) => {
           background: #fff; border-color: var(--acc); box-shadow: 0 10px 30px -10px var(--acc);
           transform: translateY(-2px);
         }
-        @media (max-width: 1024px) {
-          .call-modal-content { width: min(72vw, 520px); }
-        }
-        @media (max-width: 640px) {
-          .call-modal-content { width: 100vw; border-left: none; border-radius: 0; }
-          .call-modal-header { padding: 15px 16px; }
-          .call-modal-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
-        }
+        .call-modal-footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; gap: 12px; }
       `}</style>
-    </div>,
-    document.body
+    </RightDrawer>
   );
 };
 

@@ -4,6 +4,7 @@ import { useSocket } from '../contexts/SocketContext';
 import api from '../utils/api';
 import { UploadCloud, FileSpreadsheet, Trash2, Download, Share2, X, CheckCircle2, Star, Square, CheckSquare, AlertCircle } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import RightDrawer from '../components/RightDrawer';
 
 const Upload = () => {
   const { user }   = useAuth();
@@ -432,78 +433,78 @@ const Upload = () => {
         </div>
       </div>
 
-      {/* Upload Result Modal */}
-      {uploadResult && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setUploadResult(null)}>
-          <div className="modal-box modal-box--wide" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 style={{ color: uploadResult.success ? 'var(--success)' : 'var(--danger)', display: 'flex', alignItems: 'center', gap: 10 }}>
-                {uploadResult.success ? <CheckCircle2 size={22} /> : <AlertCircle size={22} />}
-                Upload {uploadResult.success ? 'Complete' : 'Failed'}
-              </h2>
-              <button className="btn btn-ghost btn-icon" onClick={() => setUploadResult(null)}><X size={18} /></button>
-            </div>
-            
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', marginBottom: 16 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-                <div style={{ background: 'rgba(16,185,129,0.1)', padding: 12, borderRadius: 12, textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--success)', textTransform: 'uppercase' }}>Successful</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--success)' }}>{uploadResult.totalUploaded || 0}</div>
-                </div>
-                <div style={{ background: 'rgba(239,68,68,0.1)', padding: 12, borderRadius: 12, textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--danger)', textTransform: 'uppercase' }}>Failed / Skipped</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--danger)' }}>{uploadResult.totalFailed || uploadResult.uploadErrors?.length || 0}</div>
-                </div>
+      {/* Upload Result Drawer */}
+      <RightDrawer
+        isOpen={!!uploadResult}
+        onClose={() => setUploadResult(null)}
+        wide
+        title={`Upload ${uploadResult?.success ? 'Complete' : 'Failed'}`}
+        icon={uploadResult?.success ? <CheckCircle2 size={20} style={{ color: 'var(--success)' }} /> : <AlertCircle size={20} style={{ color: 'var(--danger)' }} />}
+        footer={<button className="btn btn-primary" onClick={() => setUploadResult(null)}>Close</button>}
+      >
+        {uploadResult && (
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+              <div style={{ background: 'rgba(16,185,129,0.1)', padding: 12, borderRadius: 12, textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--success)', textTransform: 'uppercase' }}>Successful</div>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--success)' }}>{uploadResult.totalUploaded || 0}</div>
               </div>
+              <div style={{ background: 'rgba(239,68,68,0.1)', padding: 12, borderRadius: 12, textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--danger)', textTransform: 'uppercase' }}>Failed / Skipped</div>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--danger)' }}>{uploadResult.totalFailed || uploadResult.uploadErrors?.length || 0}</div>
+              </div>
+            </div>
 
-              {uploadResult.uploadErrors && uploadResult.uploadErrors.length > 0 && (
-                <>
-                  <h3 style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10, textTransform: 'uppercase' }}>
-                    Issue Details
-                  </h3>
-                  <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 12 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
-                      <thead style={{ background: 'var(--bg-surface-2)', position: 'sticky', top: 0 }}>
-                        <tr>
-                          <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 800 }}>Row</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 800 }}>Name / Phone</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 800 }}>Error Reason</th>
+            {uploadResult.uploadErrors && uploadResult.uploadErrors.length > 0 && (
+              <>
+                <h3 style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10, textTransform: 'uppercase' }}>
+                  Issue Details
+                </h3>
+                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 12 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                    <thead style={{ background: 'var(--bg-surface-2)', position: 'sticky', top: 0 }}>
+                      <tr>
+                        <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 800 }}>Row</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 800 }}>Name / Phone</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 800 }}>Error Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {uploadResult.uploadErrors.map((err, idx) => (
+                        <tr key={idx} style={{ borderTop: '1px solid var(--border)' }}>
+                          <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>{err.rowNumber}</td>
+                          <td style={{ padding: '8px 12px' }}>
+                            <div style={{ fontWeight: 700 }}>{err.name}</div>
+                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{err.phone}</div>
+                          </td>
+                          <td style={{ padding: '8px 12px', color: 'var(--danger)', fontWeight: 600 }}>{err.error}</td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {uploadResult.uploadErrors.map((err, idx) => (
-                          <tr key={idx} style={{ borderTop: '1px solid var(--border)' }}>
-                            <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>{err.rowNumber}</td>
-                            <td style={{ padding: '8px 12px' }}>
-                              <div style={{ fontWeight: 700 }}>{err.name}</div>
-                              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{err.phone}</div>
-                            </td>
-                            <td style={{ padding: '8px 12px', color: 'var(--danger)', fontWeight: 600 }}>{err.error}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="btn btn-primary" onClick={() => setUploadResult(null)}>Close</button>
-            </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </RightDrawer>
 
-      {/* Handover Modal */}
-      {handoverBatch && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setHandoverBatch(null)}>
-          <div className="modal-box">
-            <div className="modal-header">
-              <h2>Handover Batch</h2>
-              <button className="btn btn-ghost btn-icon" onClick={() => setHandoverBatch(null)}><X size={18} /></button>
-            </div>
-            <div style={{ background: 'var(--bg-surface-2)', borderRadius: 'var(--r-md)', padding: '12px 16px', marginBottom: 20, fontSize: '0.875rem' }}>
+      {/* Handover Drawer */}
+      <RightDrawer
+        isOpen={!!handoverBatch}
+        onClose={() => setHandoverBatch(null)}
+        title="Handover Batch"
+        icon={<Share2 size={18} />}
+        footer={
+          <>
+            <button className="btn btn-outline" onClick={() => setHandoverBatch(null)}>Cancel</button>
+            <button className="btn btn-primary" onClick={handleHandover} disabled={!targetAgentId}>Confirm Handover</button>
+          </>
+        }
+      >
+        {handoverBatch && (
+          <>
+            <div style={{ background: 'var(--bg-surface-2)', borderRadius: 'var(--r-md)', padding: '12px 16px', marginBottom: 20, fontSize: '0.875rem', border: '1px solid var(--border)' }}>
               <div><span style={{ color: 'var(--text-muted)' }}>Batch: </span><strong>{handoverBatch.name}</strong></div>
               <div><span style={{ color: 'var(--text-muted)' }}>Records: </span><strong>{handoverBatch.totalContacts}</strong></div>
             </div>
@@ -514,13 +515,9 @@ const Upload = () => {
                 {agents.map(a => <option key={a._id} value={a._id}>{a.name}</option>)}
               </select>
             </div>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
-              <button className="btn btn-outline" onClick={() => setHandoverBatch(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={handleHandover} disabled={!targetAgentId}>Confirm Handover</button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </RightDrawer>
 
       <style>{`
         .upload-grid {
@@ -529,6 +526,7 @@ const Upload = () => {
           gap: var(--gap);
           align-items: stretch;
           height: calc(100vh - 96px);
+          height: calc(100dvh - 96px);
           min-height: 460px;
         }
         .upload-panel-fixed:hover {

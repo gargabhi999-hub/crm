@@ -3,8 +3,9 @@ import { useSocket } from '../contexts/SocketContext';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../utils/api';
 import { 
-  Phone, X, Check, Clock, Calendar, AlertCircle, RotateCw, PhoneCall
+  Phone, Check, Clock, Calendar, AlertCircle, RotateCw, PhoneCall
 } from 'lucide-react';
+import RightDrawer from './RightDrawer';
 
 const DISPS = [
   { key: 'Lead', label: 'Lead', color: '#10b981' },
@@ -120,29 +121,27 @@ const DueTaskModal = () => {
     };
   }, [isOpen]);
 
-  if (!isOpen || !contact) return null;
-
   return (
-    <div className="due-task-overlay" onClick={(e) => e.target === e.currentTarget && setIsOpen(false)}>
-      <div className="due-task-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="due-task-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="pulse-icon">
-              <AlertCircle size={24} />
-            </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 900 }}>PRIORITY TASK DUE</h2>
-              <p style={{ margin: 0, fontSize: '0.8rem', opacity: 0.8 }}>Action required immediately</p>
-            </div>
-          </div>
-          <button onClick={() => setIsOpen(false)} className="close-btn"><X size={20} /></button>
+    <RightDrawer
+      isOpen={isOpen && !!contact}
+      onClose={() => setIsOpen(false)}
+      wide
+      title={<span style={{ color: '#fff' }}>PRIORITY TASK DUE</span>}
+      subtitle={<span style={{ color: 'rgba(255,255,255,0.88)' }}>Action required immediately</span>}
+      icon={
+        <div className="pulse-icon">
+          <AlertCircle size={22} color="#fff" />
         </div>
-
-        <div className="due-task-body">
+      }
+      headerStyle={{ background: '#ef4444', color: '#fff', borderBottom: 'none' }}
+      closeBtnClassName="due-drawer-close-btn"
+    >
+      {contact && (
+        <div>
           <div className="contact-summary-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
               <div>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 900, marginBottom: 4 }}>{contact.fields?.Name || contact.fields?.name}</h3>
+                <h3 style={{ fontSize: '1.35rem', fontWeight: 900, marginBottom: 4 }}>{contact.fields?.Name || contact.fields?.name}</h3>
                 <div style={{ display: 'flex', gap: 15, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><PhoneCall size={14} /> {contact.fields?.Phone || contact.fields?.Mobile}</span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -216,68 +215,36 @@ const DueTaskModal = () => {
             </form>
           </div>
         </div>
-      </div>
+      )}
 
       <style>{`
-        .due-task-overlay {
-          position: fixed;
-          inset: 0;
-          width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          background: rgba(15, 23, 42, 0.62);
-          backdrop-filter: blur(8px);
-          display: flex;
-          align-items: stretch;
-          justify-content: flex-end;
-          z-index: 1000000;
-          padding: 0;
-          overflow: hidden;
-          box-sizing: border-box;
-        }
-        .due-task-modal {
-          background: var(--bg-surface);
-          width: clamp(420px, 38vw, 600px);
-          max-width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          max-height: 100dvh;
-          border-radius: 20px 0 0 20px;
-          box-shadow: -18px 0 50px -12px rgba(7, 13, 31, 0.35);
-          border-left: 1px solid var(--border);
-          margin: 0;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          animation: drawerSlideInRight 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .due-task-header {
-          padding: 18px 22px;
-          background: #ef4444;
+        .due-drawer-close-btn {
+          width: 34px;
+          height: 34px;
+          border-radius: 10px;
+          border: 1px solid rgba(255,255,255,0.28);
+          background: rgba(255,255,255,0.16);
           color: #fff;
-          display: flex;
-          justify-content: space-between;
+          display: inline-flex;
           align-items: center;
-          flex-shrink: 0;
+          justify-content: center;
+          cursor: pointer;
+          transition: background 0.18s ease, transform 0.18s ease;
         }
+        .due-drawer-close-btn:hover { background: rgba(255,255,255,0.28); transform: rotate(90deg); }
         .pulse-icon {
           animation: pulse 1.5s infinite;
           background: rgba(255,255,255,0.2);
           padding: 8px;
           border-radius: 12px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
         @keyframes pulse {
           0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
           70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(255,255,255,0); }
           100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0); }
-        }
-        .due-task-body {
-          padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px));
-          flex: 1;
-          min-height: 0;
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          -webkit-overflow-scrolling: touch;
         }
         .contact-summary-card {
           padding: 18px;
@@ -314,20 +281,12 @@ const DueTaskModal = () => {
         .dispo-pill:hover { border-color: var(--pill-color); background: var(--bg-surface-2); }
         .dispo-pill.active { background: var(--pill-color); color: #fff; border-color: var(--pill-color); }
         .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-        .close-btn { background: none; border: none; color: #fff; cursor: pointer; opacity: 0.7; transition: opacity 0.2s; }
-        .close-btn:hover { opacity: 1; }
         .submit-btn { width: 100%; height: 50px; margin-top: 10px; font-weight: 800; font-size: 0.98rem; }
-        @media (max-width: 1024px) {
-          .due-task-modal { width: min(76vw, 580px); }
-        }
         @media (max-width: 640px) {
-          .due-task-modal { width: 100vw; border-left: none; border-radius: 0; }
-          .due-task-header { padding: 15px 16px; }
-          .due-task-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
           .form-row { grid-template-columns: 1fr; }
         }
       `}</style>
-    </div>
+    </RightDrawer>
   );
 };
 

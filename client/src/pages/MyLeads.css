@@ -14,13 +14,21 @@
   flex-direction: column;
   margin-bottom: 0 !important;
   height: calc(100vh - 76px);
-  min-height: 480px;
+  height: calc(100dvh - 76px);
+  min-height: 440px;
   scroll-margin-top: 65px;
+}
+
+@media (max-width: 1024px) {
+  .excel-spreadsheet-window {
+    height: calc(100dvh - 134px - env(safe-area-inset-bottom, 0px));
+    min-height: 360px;
+  }
 }
 
 @media (max-width: 640px) {
   .excel-spreadsheet-window {
-    height: calc(100vh - 66px);
+    height: calc(100dvh - 128px - env(safe-area-inset-bottom, 0px));
     border-radius: 12px;
   }
 }

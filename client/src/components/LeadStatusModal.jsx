@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { X, Check, Calendar, MessageSquare, CreditCard, RotateCw, XCircle, ShieldAlert, UploadCloud, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Check, Calendar, MessageSquare, CreditCard, RotateCw, XCircle, ShieldAlert, UploadCloud, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../utils/api';
+import RightDrawer from './RightDrawer';
 
 const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }) => {
   const [formData, setFormData] = useState({
@@ -133,25 +133,25 @@ const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }) => {
 
   const leadName = lead.fields?.Name || lead.fields?.name || lead.fields?.['Full Name'] || lead.name || 'Lead';
 
-  return createPortal(
-    <div className="detail-modal-overlay" onClick={onClose}>
-      <div className="detail-modal-content" onClick={e => e.stopPropagation()}>
-        <div className="detail-modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="status-icon-wrapper" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 12, background: 'var(--bg-surface-2)' }}>
-              {getIcon()}
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>{getTitle()}</h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Updating {leadName}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="detail-modal-close" type="button">
-            <X size={20} />
+  return (
+    <RightDrawer
+      isOpen={true}
+      onClose={onClose}
+      disableClose={submitting}
+      zIndex={1000010}
+      title={getTitle()}
+      subtitle={`Updating ${leadName}`}
+      icon={getIcon()}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn btn-outline" disabled={submitting}>Cancel</button>
+          <button type="submit" form="lead-status-drawer-form" className="btn btn-primary" disabled={submitting || scanning}>
+            {submitting ? <RotateCw className="animate-spin" size={18} /> : 'Save Status & Remarks'}
           </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="detail-modal-body">
+        </>
+      }
+    >
+      <form id="lead-status-drawer-form" onSubmit={handleSubmit}>
           {newStatus === 'Converted' && (
             <>
               {/* Optional Receipt Image Upload */}
@@ -314,101 +314,8 @@ const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }) => {
             />
           </div>
 
-          <div className="detail-modal-footer">
-            <button type="button" onClick={onClose} className="btn btn-outline" disabled={submitting}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={submitting || scanning}>
-              {submitting ? <RotateCw className="animate-spin" size={18} /> : 'Save Status & Remarks'}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <style>{`
-        .detail-modal-overlay {
-          position: fixed;
-          inset: 0;
-          width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          background: rgba(15, 23, 42, 0.56);
-          backdrop-filter: blur(8px);
-          display: flex;
-          align-items: stretch;
-          justify-content: flex-end;
-          z-index: 1000010;
-          padding: 0;
-          overflow: hidden;
-          box-sizing: border-box;
-        }
-        .detail-modal-content {
-          background: var(--bg-surface);
-          width: clamp(380px, 35vw, 520px);
-          max-width: 100vw;
-          height: 100vh;
-          height: 100dvh;
-          max-height: 100dvh;
-          border-left: 1px solid var(--border);
-          border-radius: 20px 0 0 20px;
-          box-shadow: -18px 0 48px -12px rgba(7, 13, 31, 0.28);
-          margin: 0;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          animation: drawerSlideInRight 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .detail-modal-header {
-          padding: 18px 22px;
-          border-bottom: 1px solid var(--border);
-          background: var(--bg-surface-2);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-shrink: 0;
-        }
-        .detail-modal-close {
-          background: none;
-          border: none;
-          color: var(--text-muted);
-          cursor: pointer;
-          padding: 6px;
-          border-radius: 8px;
-          transition: all 0.2s;
-        }
-        .detail-modal-close:hover {
-          background: var(--bg-surface-2);
-          color: var(--text-primary);
-        }
-        .detail-modal-body {
-          padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px));
-          flex: 1;
-          min-height: 0;
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          -webkit-overflow-scrolling: touch;
-        }
-        .detail-modal-footer {
-          margin-top: 20px;
-          padding-top: 14px;
-          border-top: 1px solid var(--border);
-          display: flex;
-          gap: 10px;
-          justify-content: flex-end;
-        }
-        @media (max-width: 1024px) {
-          .detail-modal-content { width: min(72vw, 520px); }
-        }
-        @media (max-width: 640px) {
-          .detail-modal-content {
-            width: 100vw;
-            border-left: none;
-            border-radius: 0;
-          }
-          .detail-modal-header { padding: 15px 16px; }
-          .detail-modal-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
-        }
-      `}</style>
-    </div>,
-    document.body
+      </form>
+    </RightDrawer>
   );
 };
 

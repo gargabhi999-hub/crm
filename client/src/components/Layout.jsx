@@ -99,6 +99,7 @@ const Layout = () => {
         .layout-root {
           display: flex;
           min-height: 100vh;
+          min-height: 100dvh;
           background: linear-gradient(180deg, #f5f9ff 0%, #eaf3ff 55%, #f2f7ff 100%);
         }
 
@@ -109,6 +110,7 @@ const Layout = () => {
           flex-direction: column;
           min-width: 0;
           height: 100vh;
+          height: 100dvh;
           overflow: hidden;
         }
 
@@ -208,22 +210,25 @@ const Layout = () => {
           .topbar-hamburger { display: flex; }
         }
         @media (max-width: 640px) {
-          .pinned-page-topbar { padding: 12px 16px 8px; gap: 10px; }
+          .pinned-page-topbar { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 8px; gap: 10px; }
           .pinned-page-topbar-left { flex: 1 1 auto; }
           .pinned-page-subtitle { white-space: normal; font-size: 0.75rem; }
-          .topbar-hamburger { width: 42px!important; height: 42px!important; }
-          .hamburger-icon-responsive { width: 24px!important; height: 24px!important; }
+          .topbar-hamburger { width: 40px!important; height: 40px!important; }
+          .hamburger-icon-responsive { width: 22px!important; height: 22px!important; }
         }
 
         /* ── Content area ── */
         .layout-content {
           flex: 1;
+          min-height: 0;
           overflow-y: auto;
+          overscroll-behavior-y: contain;
+          -webkit-overflow-scrolling: touch;
           padding-bottom: 0;
         }
-        /* Pad bottom on mobile for bottom nav */
+        /* Pad bottom on mobile for bottom nav + iOS/Android safe area */
         @media (max-width: 1024px) {
-          .layout-content { padding-bottom: var(--bottom-nav-height); }
+          .layout-content { padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)); }
         }
         .layout-content-inner {
           max-width: 1600px;
@@ -237,8 +242,9 @@ const Layout = () => {
           display: none;
           position: fixed;
           bottom: 0; left: 0; right: 0;
-          height: var(--bottom-nav-height);
-          background: rgba(255,255,255,0.92);
+          height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+          background: rgba(255,255,255,0.94);
           backdrop-filter: blur(20px) saturate(180%);
           -webkit-backdrop-filter: blur(20px) saturate(180%);
           border-top: 1px solid var(--border);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   X, Star, Phone, PhoneCall, TrendingUp, Calendar, CreditCard, Clock, 
@@ -54,8 +54,31 @@ const LeadDetailModal = ({
   // Conversion History state
   const [historyData, setHistoryData] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [entered, setEntered] = useState(false);
+  const closeTimerRef = useRef(null);
 
-  // Lock background scrolling completely while modal is open
+  const handleRequestClose = useCallback(() => {
+    setEntered(false);
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      onClose?.();
+    }, 240);
+  }, [onClose]);
+
+  useEffect(() => {
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setEntered(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  // Lock background scrolling completely while drawer is open
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
     const originalTouchAction = document.body.style.touchAction;
@@ -65,7 +88,7 @@ const LeadDetailModal = ({
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onClose();
+        handleRequestClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -75,7 +98,7 @@ const LeadDetailModal = ({
       document.body.style.touchAction = originalTouchAction;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose]);
+  }, [handleRequestClose]);
 
   const fields = lead?.fields || {};
   const name = fields.Name || fields.name || fields['Full Name'] || lead?.name || 'Unknown';
@@ -162,13 +185,13 @@ const LeadDetailModal = ({
 
   return createPortal(
     <div 
-      className="lead-detail-overlay animate-fade-in" 
-      onClick={onClose}
+      className={`lead-detail-overlay ${entered ? 'is-open' : ''}`} 
+      onClick={handleRequestClose}
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
     >
       <div 
-        className="lead-detail-modal-container" 
+        className={`lead-detail-modal-container ${entered ? 'is-open' : ''}`} 
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── MODAL HEADER ── */}
@@ -234,9 +257,10 @@ const LeadDetailModal = ({
 
           <button 
             type="button" 
-            onClick={onClose} 
+            onClick={handleRequestClose} 
             className="lead-detail-close-btn"
-            title="Close Pop-up (Esc)"
+            aria-label="Close drawer"
+            title="Close (Esc)"
           >
             <X size={20} />
           </button>

@@ -55,12 +55,13 @@ const ResetPassword = () => {
 
   return (
     <div style={{
-      minHeight: '100vh',
+      minHeight: '100dvh',
       width: '100%',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       padding: 'clamp(20px, 4vw, 48px)',
+      paddingBottom: 'calc(clamp(20px, 4vw, 48px) + env(safe-area-inset-bottom, 0px))',
       fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
       background:
         'radial-gradient(circle at 82% 24%, rgba(34, 211, 238, 0.34) 0%, transparent 44%), radial-gradient(circle at 72% 78%, rgba(124, 58, 237, 0.42) 0%, transparent 48%), linear-gradient(125deg, #070d1f 0%, #0b224f 36%, #0c4d78 68%, #3c2f96 100%)',

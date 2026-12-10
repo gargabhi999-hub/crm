@@ -303,11 +303,13 @@ const Login = () => {
       <style>{`
         .nexus-auth-shell {
           min-height: 100vh;
+          min-height: 100dvh;
           width: 100%;
           display: flex;
           align-items: center;
           justify-content: center;
           padding: clamp(20px, 4vw, 48px);
+          padding-bottom: calc(clamp(20px, 4vw, 48px) + env(safe-area-inset-bottom, 0px));
           font-family: 'Inter', system-ui, -apple-system, sans-serif;
           background:
             radial-gradient(circle at 82% 24%, rgba(34, 211, 238, 0.34) 0%, transparent 44%),

@@ -8,6 +8,7 @@ import {
   Star, Clock, Plus, Trash2, Filter, TrendingUp, Lock, CheckSquare, Square
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import RightDrawer from '../components/RightDrawer';
 
 const DISPS = [
   { key: 'Lead',            label: 'Lead',              color: '#10b981' },
@@ -613,51 +614,53 @@ const Contacts = ({ filterType }) => {
         </div>
       )}
 
-      {selectedContact && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setSelectedContact(null)}>
-          <div className="modal-box">
-            <div className="modal-header"><h2>Update Disposition</h2><button className="btn btn-ghost btn-icon" onClick={() => setSelectedContact(null)}><X size={18} /></button></div>
-            <form onSubmit={handleDispose}>
-              <div className="input-group">
-                <label htmlFor="modalDisp">Disposition</label>
-                <select id="modalDisp" name="disposition" className="input-field" value={dispForm.disposition} onChange={e => setDispForm({ ...dispForm, disposition: e.target.value, appointmentDt: '', callBackDt: '', leadAmount: '' })} required>
-                  <option value="">-- Select --</option>
-                  {DISPS.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
-                </select>
-              </div>
-
-              {dispForm.disposition === 'Appointment' && (
-                <div className="input-group">
-                  <label htmlFor="modalApptDt">Appointment Date & Time</label>
-                  <input id="modalApptDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm({ ...dispForm, appointmentDt: e.target.value })} required />
-                </div>
-              )}
-
-              {dispForm.disposition === 'CallBack' && (
-                <div className="input-group">
-                  <label htmlFor="modalCBDt">Callback Date & Time</label>
-                  <input id="modalCBDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm({ ...dispForm, callBackDt: e.target.value })} required />
-                </div>
-              )}
-
-              {dispForm.disposition === 'Lead' && (
-                <div className="input-group">
-                  <label htmlFor="modalLeadAmt">Lead Amount (₹)</label>
-                  <input id="modalLeadAmt" name="leadAmount" type="number" className="input-field" value={dispForm.leadAmount} onChange={e => setDispForm({ ...dispForm, leadAmount: e.target.value })} required />
-                </div>
-              )}
-              <div className="input-group">
-                <label htmlFor="modalRemarks">Remarks *</label>
-                <textarea id="modalRemarks" name="remarks" className="input-field" rows="3" value={dispForm.remarks} onChange={e => setDispForm({ ...dispForm, remarks: e.target.value })} placeholder="Notes..." required />
-              </div>
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
-                <button type="button" className="btn btn-outline" onClick={() => setSelectedContact(null)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save</button>
-              </div>
-            </form>
+      <RightDrawer
+        isOpen={!!selectedContact}
+        onClose={() => setSelectedContact(null)}
+        title="Update Disposition"
+        icon={<PhoneCall size={18} />}
+        footer={
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => setSelectedContact(null)}>Cancel</button>
+            <button type="submit" form="contact-disposition-form" className="btn btn-primary">Save</button>
+          </>
+        }
+      >
+        <form id="contact-disposition-form" onSubmit={handleDispose}>
+          <div className="input-group">
+            <label htmlFor="modalDisp">Disposition</label>
+            <select id="modalDisp" name="disposition" className="input-field" value={dispForm.disposition} onChange={e => setDispForm({ ...dispForm, disposition: e.target.value, appointmentDt: '', callBackDt: '', leadAmount: '' })} required>
+              <option value="">-- Select --</option>
+              {DISPS.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
+            </select>
           </div>
-        </div>
-      )}
+
+          {dispForm.disposition === 'Appointment' && (
+            <div className="input-group">
+              <label htmlFor="modalApptDt">Appointment Date & Time</label>
+              <input id="modalApptDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm({ ...dispForm, appointmentDt: e.target.value })} required />
+            </div>
+          )}
+
+          {dispForm.disposition === 'CallBack' && (
+            <div className="input-group">
+              <label htmlFor="modalCBDt">Callback Date & Time</label>
+              <input id="modalCBDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm({ ...dispForm, callBackDt: e.target.value })} required />
+            </div>
+          )}
+
+          {dispForm.disposition === 'Lead' && (
+            <div className="input-group">
+              <label htmlFor="modalLeadAmt">Lead Amount (₹)</label>
+              <input id="modalLeadAmt" name="leadAmount" type="number" className="input-field" value={dispForm.leadAmount} onChange={e => setDispForm({ ...dispForm, leadAmount: e.target.value })} required />
+            </div>
+          )}
+          <div className="input-group" style={{ marginBottom: 0 }}>
+            <label htmlFor="modalRemarks">Remarks *</label>
+            <textarea id="modalRemarks" name="remarks" className="input-field" rows="3" value={dispForm.remarks} onChange={e => setDispForm({ ...dispForm, remarks: e.target.value })} placeholder="Notes..." required style={{ marginBottom: 0 }} />
+          </div>
+        </form>
+      </RightDrawer>
     </div>
   );
 };

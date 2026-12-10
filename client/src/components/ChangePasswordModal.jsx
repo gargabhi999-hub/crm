@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { KeyRound, X, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { KeyRound, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import RightDrawer from './RightDrawer';
 
 const ChangePasswordModal = ({ isOpen, onClose }) => {
   const { changePassword } = useAuth();
@@ -10,8 +11,6 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
-
-  if (!isOpen) return null;
 
   const handleClose = () => {
     setCurrentPassword('');
@@ -48,21 +47,25 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && handleClose()}>
-      <div className="modal-box">
-        <div className="modal-header">
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <KeyRound size={18} color="var(--primary)" /> Change Password
-          </h2>
-          <button className="btn btn-ghost btn-icon" onClick={handleClose} disabled={saving}>
-            <X size={18} />
+    <RightDrawer
+      isOpen={isOpen}
+      onClose={handleClose}
+      disableClose={saving}
+      title="Change Password"
+      icon={<KeyRound size={20} />}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={handleClose} disabled={saving}>Cancel</button>
+          <button type="submit" form="change-password-drawer-form" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Updating...' : 'Update Password'}
           </button>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          {error && (
-            <div className="alert alert-danger" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-              <ShieldAlert size={16} />
+        </>
+      }
+    >
+      <form id="change-password-drawer-form" onSubmit={handleSubmit}>
+        {error && (
+          <div className="alert alert-danger" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+            <ShieldAlert size={16} />
               <span>{error}</span>
             </div>
           )}
@@ -119,9 +122,8 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
               {saving ? 'Updating...' : 'Update Password'}
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </RightDrawer>
   );
 };
 

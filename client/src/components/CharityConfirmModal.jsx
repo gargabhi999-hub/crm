@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { X, CheckCircle2, ShieldCheck, RotateCw } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, RotateCw } from 'lucide-react';
 import api from '../utils/api';
+import RightDrawer from './RightDrawer';
 
 const CharityConfirmModal = ({ lead, onClose, onSuccess }) => {
   const [formData, setFormData] = useState({
@@ -67,61 +67,17 @@ const CharityConfirmModal = ({ lead, onClose, onSuccess }) => {
     }
   };
 
-  return createPortal(
-    <div
-      className="crm-drawer-overlay"
-      style={{ zIndex: 1000010 }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+  return (
+    <RightDrawer
+      isOpen={!!lead}
+      onClose={onClose}
+      disableClose={submitting}
+      zIndex={1000010}
+      title="Confirmed by Charity"
+      subtitle={leadName}
+      icon={<ShieldCheck size={22} style={{ color: '#10b981' }} />}
     >
-      <div
-        className="crm-drawer-panel"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div className="crm-drawer-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              background: 'rgba(16, 185, 129, 0.12)',
-              color: '#10b981',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <ShieldCheck size={24} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                Confirmed by Charity
-              </h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                {leadName}
-              </p>
-            </div>
-          </div>
-          <button 
-            onClick={onClose} 
-            type="button"
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              padding: 6,
-              borderRadius: 8
-            }}
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="crm-drawer-body">
+      <form onSubmit={handleSubmit}>
           {/* Reference Info Card */}
           <div style={{
             background: 'var(--bg-surface-2)',
@@ -232,9 +188,7 @@ const CharityConfirmModal = ({ lead, onClose, onSuccess }) => {
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body
+    </RightDrawer>
   );
 };
 

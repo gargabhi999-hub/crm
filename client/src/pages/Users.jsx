@@ -4,6 +4,7 @@ import api from '../utils/api';
 import { useSocket } from '../contexts/SocketContext';
 import { Users as UsersIcon, Plus, Edit2, Shield, UserCheck, Search, X, Trash2, Eye, EyeOff, Copy, Check, Building2 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import RightDrawer from '../components/RightDrawer';
 
 const Users = () => {
   const { user }   = useAuth();
@@ -541,16 +542,24 @@ const Users = () => {
         </div>
       </div>
 
-      {/* Modal */}
-      {isModalOpen && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="modal-box">
-            <div className="modal-header">
-              <h2>{editingUser ? 'Edit User' : 'Create New User'}</h2>
-              <button className="btn btn-ghost btn-icon" onClick={() => setIsModalOpen(false)}><X size={18} /></button>
-            </div>
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
+      {/* Create / Edit User Drawer */}
+      <RightDrawer
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        disableClose={isSaving}
+        title={editingUser ? 'Edit User' : 'Create New User'}
+        icon={<UsersIcon size={20} />}
+        footer={
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)} disabled={isSaving}>Cancel</button>
+            <button type="submit" form="user-drawer-form" className="btn btn-primary" disabled={isSaving}>
+              {isSaving ? 'Processing...' : editingUser ? 'Save Changes' : 'Create User'}
+            </button>
+          </>
+        }
+      >
+        <form id="user-drawer-form" onSubmit={handleSubmit}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
                 <div className="input-group" style={{ marginBottom: 0 }}>
                   <label>Full Name *</label>
                   <input type="text" className="input-field" value={formData.name} onChange={e => setFormData(p => ({ ...p, name: e.target.value }))} required />
@@ -653,26 +662,31 @@ const Users = () => {
                   </div>
                 </div>
               )}
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
-                <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)} disabled={isSaving}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={isSaving}>
-                  {isSaving ? 'Processing...' : editingUser ? 'Save Changes' : 'Create User'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        </form>
+      </RightDrawer>
 
-      {/* Disposition Modal (Sub-modal for TL Inactivation) */}
-      {showActionModal && (
-        <div className="modal-overlay" style={{ zIndex: 1000010 }} onClick={e => e.target === e.currentTarget && !isSaving && setShowActionModal(false)}>
-          <div className="modal-box" style={{ borderLeft: '2px solid rgba(220, 38, 38, 0.35)' }}>
-            <div className="modal-header">
-              <h2 style={{ color: 'var(--danger)' }}>Handle Assigned Agents</h2>
-              <button className="btn btn-ghost btn-icon" onClick={() => setShowActionModal(false)} disabled={isSaving}><X size={18} /></button>
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto' }}>
+      {/* Disposition Drawer (Sub-drawer for TL Inactivation) */}
+      <RightDrawer
+        isOpen={showActionModal}
+        onClose={() => setShowActionModal(false)}
+        disableClose={isSaving}
+        zIndex={1000010}
+        title="Handle Assigned Agents"
+        panelStyle={{ borderLeft: '2px solid rgba(220, 38, 38, 0.35)' }}
+        footer={
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => setShowActionModal(false)} disabled={isSaving}>Cancel</button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={isSaving || (dispositionData.action === 'reassign' && !dispositionData.newTlId)}
+              onClick={() => handleSubmit(null, true)}
+            >
+              {isSaving ? 'Processing...' : 'Confirm & Inactivate TL'}
+            </button>
+          </>
+        }
+      >
               <div className="alert alert-warning" style={{ marginBottom: 20 }}>
                 You are inactivating <strong>{editingUser?.name}</strong>. There are <strong>{affectedAgentsCount}</strong> agents assigned to them.
               </div>
@@ -718,48 +732,35 @@ const Users = () => {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 24 }}>
-                <button type="button" className="btn btn-outline" onClick={() => setShowActionModal(false)} disabled={isSaving}>Cancel</button>
-                <button type="button" className="btn btn-danger" 
-                  disabled={isSaving || (dispositionData.action === 'reassign' && !dispositionData.newTlId)}
-                  onClick={() => handleSubmit(null, true)}>
-                  {isSaving ? 'Processing...' : 'Confirm & Inactivate TL'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </RightDrawer>
 
-      {/* Reactivation Modal (Sub-modal for TL Activation) */}
-      {showReactivateModal && (
-        <div className="modal-overlay" style={{ zIndex: 1000010 }} onClick={e => e.target === e.currentTarget && !isSaving && setShowReactivateModal(false)}>
-          <div className="modal-box" style={{ borderLeft: '2px solid rgba(5, 150, 105, 0.35)' }}>
-            <div className="modal-header">
-              <h2 style={{ color: 'var(--success)' }}>Reactivate Agents?</h2>
-              <button className="btn btn-ghost btn-icon" onClick={() => setShowReactivateModal(false)} disabled={isSaving}><X size={18} /></button>
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto' }}>
-              <div className="alert alert-success" style={{ marginBottom: 20 }}>
-                You are reactivating <strong>{editingUser?.name}</strong>. There are <strong>{affectedAgentsCount}</strong> inactive agents assigned to them.
-              </div>
-              
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: 20 }}>
-                Would you also like to set these <strong>{affectedAgentsCount}</strong> agents to <strong>Active</strong> status?
-              </p>
-
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 24 }}>
-                <button type="button" className="btn btn-outline" onClick={() => handleSubmit(null, false, false)} disabled={isSaving}>
-                  No, Keep Agents Inactive
-                </button>
-                <button type="button" className="btn btn-success" onClick={() => handleSubmit(null, false, true)} disabled={isSaving}>
-                  {isSaving ? 'Activating...' : 'Yes, Activate All Agents'}
-                </button>
-              </div>
-            </div>
-          </div>
+      {/* Reactivation Drawer (Sub-drawer for TL Activation) */}
+      <RightDrawer
+        isOpen={showReactivateModal}
+        onClose={() => setShowReactivateModal(false)}
+        disableClose={isSaving}
+        zIndex={1000010}
+        title="Reactivate Agents?"
+        panelStyle={{ borderLeft: '2px solid rgba(5, 150, 105, 0.35)' }}
+        footer={
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => handleSubmit(null, false, false)} disabled={isSaving}>
+              No, Keep Inactive
+            </button>
+            <button type="button" className="btn btn-success" onClick={() => handleSubmit(null, false, true)} disabled={isSaving}>
+              {isSaving ? 'Activating...' : 'Yes, Activate All Agents'}
+            </button>
+          </>
+        }
+      >
+        <div className="alert alert-success" style={{ marginBottom: 20 }}>
+          You are reactivating <strong>{editingUser?.name}</strong>. There are <strong>{affectedAgentsCount}</strong> inactive agents assigned to them.
         </div>
-      )}
+
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: 0 }}>
+          Would you also like to set these <strong>{affectedAgentsCount}</strong> agents to <strong>Active</strong> status?
+        </p>
+      </RightDrawer>
     </div>
   );
 };
