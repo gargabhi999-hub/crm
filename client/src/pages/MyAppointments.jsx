@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
-import { Calendar, Clock, Phone, ChevronRight, Bell, User, AlertTriangle, X, Check, Trash2, FileSpreadsheet, ChevronLeft } from 'lucide-react';
+import { Calendar, Clock, Phone, ChevronRight, Bell, User, AlertTriangle, X, Check, Trash2, FileSpreadsheet, ChevronLeft, RotateCw } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import './MyLeads.css';
 
@@ -45,12 +45,18 @@ const MyAppointments = () => {
     const targetId = app.contactId || app._id;
 
     if (now >= appTime) {
-      // Time has passed -> auto requeue and navigate
+      // Time has passed -> auto requeue
       try {
         await api.post(`/contacts/${targetId}/requeue`);
-        navigate(`/workflow?contactId=${targetId}`);
+        setSelectedIds(prev => prev.filter(i => i !== app._id));
+        if (user?.role === 'agent') {
+          navigate(`/workflow?contactId=${targetId}`);
+        } else {
+          fetchAppointments();
+          alert('Appointment added back to calling workflow queue.');
+        }
       } catch (err) {
-        alert('Failed to add to workflow queue');
+        alert(err.response?.data?.error || 'Failed to add to workflow queue');
       }
     } else {
       // Time in the future -> show modal
@@ -114,9 +120,14 @@ const MyAppointments = () => {
       setShowModal(false);
       // Retained in list until converted to Lead, DND, or Not Interested
       setSelectedIds(prev => prev.filter(i => i !== selectedApp._id));
-      navigate(`/workflow?contactId=${targetId}`);
+      if (user?.role === 'agent') {
+        navigate(`/workflow?contactId=${targetId}`);
+      } else {
+        fetchAppointments();
+        alert('Appointment added back to calling workflow queue.');
+      }
     } catch (err) {
-      alert('Failed to add to workflow queue');
+      alert(err.response?.data?.error || 'Failed to add to workflow queue');
     }
   };
 
@@ -216,7 +227,7 @@ const MyAppointments = () => {
                   <th>Status</th>
                   <th>Agent</th>
                   <th>Remarks</th>
-                  <th className="excel-actions-header">Actions</th>
+                  <th className="excel-actions-header" style={{ minWidth: 185, width: 185 }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -333,7 +344,7 @@ const MyAppointments = () => {
                   <th>Status</th>
                   <th>Agent</th>
                   <th>Remarks</th>
-                  <th className="excel-actions-header">Actions</th>
+                  <th className="excel-actions-header" style={{ minWidth: 185, width: 185 }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -432,19 +443,17 @@ const MyAppointments = () => {
                         </div>
                       </td>
 
-                      <td className="excel-actions-cell">
+                      <td className="excel-actions-cell" style={{ minWidth: 185, width: 185 }}>
                         <div className="excel-actions-wrapper">
-                          {user?.role === 'agent' && (
-                            <button
-                              className="excel-action-btn call-btn"
-                              onClick={() => handleContactNow(app)}
-                              title="Contact Now / Add to Workflow"
-                              style={{ width: 'auto', padding: '0 10px', gap: 4, fontSize: '0.72rem', fontWeight: 700 }}
-                            >
-                              <span>Contact</span>
-                              <ChevronRight size={13} />
-                            </button>
-                          )}
+                          <button
+                            className="excel-action-btn call-btn"
+                            onClick={() => handleContactNow(app)}
+                            title="Add Appointment to Workflow Queue"
+                            style={{ width: 'auto', padding: '0 11px', gap: 5, fontSize: '0.72rem', fontWeight: 700, whiteSpace: 'nowrap' }}
+                          >
+                            <RotateCw size={12} />
+                            <span>Add to Workflow</span>
+                          </button>
                           {user?.role === 'admin' && (
                             <button
                               className="excel-action-btn"

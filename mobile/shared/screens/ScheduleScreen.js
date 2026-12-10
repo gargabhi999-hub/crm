@@ -24,7 +24,7 @@ import {
   formatDateTime,
   openDialer,
 } from '../components/UI';
-import { Calendar, Clock, PhoneOff, Search, PhoneCall, Trash2 } from 'lucide-react-native';
+import { Calendar, Clock, PhoneOff, Search, PhoneCall, Trash2, RotateCw } from 'lucide-react-native';
 
 const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
   const { user } = useAuth();
@@ -95,10 +95,14 @@ const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
     const targetId = item.contactId || item._id || item.id;
     try {
       await api.post(`/contacts/${targetId}/requeue`);
-      if (onOpenWorkflow) onOpenWorkflow(targetId);
-      else Alert.alert('Queued', 'Added to calling workflow queue.');
+      if (onOpenWorkflow) {
+        onOpenWorkflow(targetId);
+      } else {
+        fetchTab();
+        Alert.alert('Queued', 'Added back to calling workflow queue.');
+      }
     } catch {
-      Alert.alert('Error', 'Could not requeue contact.');
+      Alert.alert('Error', 'Could not add contact to workflow.');
     }
   };
 
@@ -215,9 +219,10 @@ const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
                     <Text style={[styles.actionText, { color: COLORS.success }]}>Call</Text>
                   </TouchableOpacity>
                 )}
-                {isAgent && tab !== 'hungup' && (
+                {tab !== 'hungup' && (
                   <TouchableOpacity onPress={() => handleContactNow(item)} style={[styles.actionBtn, { backgroundColor: COLORS.primaryLight }]}>
-                    <Text style={[styles.actionText, { color: COLORS.primary }]}>Contact Now</Text>
+                    <RotateCw size={13} color={COLORS.primary} />
+                    <Text style={[styles.actionText, { color: COLORS.primary }]}>Add to Workflow</Text>
                   </TouchableOpacity>
                 )}
                 {isAdmin && tab !== 'hungup' && (
