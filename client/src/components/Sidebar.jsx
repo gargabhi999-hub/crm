@@ -88,24 +88,19 @@ const Sidebar = ({ isOpen, onClose }) => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
+            <img
+              src="/nexus-logo.png"
+              alt="Nexus Logo"
+              draggable={false}
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 900,
-                fontSize: '1rem',
+                width: 38,
+                height: 38,
+                objectFit: 'contain',
+                display: 'block',
                 flexShrink: 0,
-                letterSpacing: '-0.03em',
+                userSelect: 'none',
               }}
-            >
-              N
-            </div>
+            />
             {expanded && (
               <h2 style={{ fontSize: '1.2rem', fontWeight: 900, color: '#111827', margin: 0, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
                 NEXUS
