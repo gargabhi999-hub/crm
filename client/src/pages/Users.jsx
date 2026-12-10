@@ -212,6 +212,13 @@ const Users = () => {
         }
  
         await api.put(`/users/${editingUser._id}`, payload);
+        if (payload.password) {
+          setRevealedPasswords(prev => {
+            const next = { ...prev };
+            delete next[editingUser._id];
+            return next;
+          });
+        }
       } else {
         await api.post('/users', formData);
       }
@@ -451,23 +458,41 @@ const Users = () => {
                                 </button>
                               </>
                             ) : (
-                              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                Not recorded yet (updates on reset/login)
-                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                style={{ padding: '3px 8px', fontSize: '0.7rem' }}
+                                onClick={() => openModal(u)}
+                                title="Legacy accounts use one-way hash until reset or next login"
+                              >
+                                Legacy hash · Set password
+                              </button>
                             )
+                          ) : u.hasViewablePassword === false ? (
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ padding: '3px 8px', fontSize: '0.7rem', color: 'var(--text-muted)' }}
+                              onClick={() => openModal(u)}
+                              title="Older account password is one-way hashed. Set a new password or have user sign in once to record it."
+                            >
+                              Set to view (legacy)
+                            </button>
                           ) : (
                             <span style={{ fontSize: '0.82rem', letterSpacing: 2, color: 'var(--text-muted)' }}>••••••••</span>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-icon"
-                            style={{ width: 28, height: 28 }}
-                            onClick={() => toggleRevealPassword(u._id)}
-                            disabled={loadingPassId === u._id}
-                            title={hasRevealed ? 'Hide Password' : 'View Password'}
-                          >
-                            {hasRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
-                          </button>
+                          {u.hasViewablePassword !== false && (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-icon"
+                              style={{ width: 28, height: 28 }}
+                              onClick={() => toggleRevealPassword(u._id)}
+                              disabled={loadingPassId === u._id}
+                              title={hasRevealed ? 'Hide Password' : 'View Password'}
+                            >
+                              {hasRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                            </button>
+                          )}
                         </div>
                       </td>
                     )}

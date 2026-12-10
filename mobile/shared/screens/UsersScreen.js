@@ -206,6 +206,13 @@ const UsersScreen = () => {
             : {}),
         };
         await api.put(`/users/${uid}`, payload);
+        if (form.password) {
+          setRevealedPasswords((prev) => {
+            const next = { ...prev };
+            delete next[uid];
+            return next;
+          });
+        }
       } else {
         await api.post('/users', form);
       }
@@ -378,36 +385,58 @@ const UsersScreen = () => {
 
                 {isSuperAdmin && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                    <TouchableOpacity
-                      onPress={() => toggleRevealPassword(uid)}
-                      disabled={loadingPassId === uid}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        paddingHorizontal: 9,
-                        paddingVertical: 4,
-                        borderRadius: 8,
-                        backgroundColor: COLORS.primaryLight,
-                      }}
-                    >
-                      {hasRevealed ? <EyeOff size={13} color={COLORS.primary} /> : <Eye size={13} color={COLORS.primary} />}
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>
-                        {loadingPassId === uid
-                          ? 'Loading...'
-                          : hasRevealed
-                          ? (revealedVal || 'Not recorded yet')
-                          : 'View Password'}
-                      </Text>
-                    </TouchableOpacity>
-
-                    {hasRevealed && !!revealedVal && (
+                    {item.hasViewablePassword === false && !hasRevealed ? (
                       <TouchableOpacity
-                        onPress={() => handleCopyPassword(uid, revealedVal)}
-                        style={{ padding: 5, borderRadius: 8, backgroundColor: '#f1f5f9' }}
+                        onPress={() => openModal(item)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                          backgroundColor: '#f1f5f9',
+                        }}
                       >
-                        {copiedId === uid ? <Check size={13} color={COLORS.success} /> : <Copy size={13} color={COLORS.textSecondary} />}
+                        <Edit2 size={12} color={COLORS.textSecondary} />
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.textSecondary }}>
+                          Legacy hash · Set password to view
+                        </Text>
                       </TouchableOpacity>
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          onPress={() => toggleRevealPassword(uid)}
+                          disabled={loadingPassId === uid}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            paddingHorizontal: 9,
+                            paddingVertical: 4,
+                            borderRadius: 8,
+                            backgroundColor: COLORS.primaryLight,
+                          }}
+                        >
+                          {hasRevealed ? <EyeOff size={13} color={COLORS.primary} /> : <Eye size={13} color={COLORS.primary} />}
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>
+                            {loadingPassId === uid
+                              ? 'Loading...'
+                              : hasRevealed
+                              ? (revealedVal || 'Set password to record')
+                              : 'View Password'}
+                          </Text>
+                        </TouchableOpacity>
+
+                        {hasRevealed && !!revealedVal && (
+                          <TouchableOpacity
+                            onPress={() => handleCopyPassword(uid, revealedVal)}
+                            style={{ padding: 5, borderRadius: 8, backgroundColor: '#f1f5f9' }}
+                          >
+                            {copiedId === uid ? <Check size={13} color={COLORS.success} /> : <Copy size={13} color={COLORS.textSecondary} />}
+                          </TouchableOpacity>
+                        )}
+                      </>
                     )}
                   </View>
                 )}
