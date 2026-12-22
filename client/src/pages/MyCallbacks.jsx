@@ -1,20 +1,40 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useSocket } from '../contexts/SocketContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
-import { Phone, Clock, ChevronRight, Bell, User, AlertTriangle, X, Check, Award, Star, Trash2, FileSpreadsheet, ChevronLeft, RotateCw } from 'lucide-react';
+import { Phone, Clock, ChevronRight, Bell, User, AlertTriangle, X, Check, Award, Star, Trash2, FileSpreadsheet, ChevronLeft, RotateCw, Edit3, PhoneCall } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import RightDrawer from '../components/RightDrawer';
+import CallDispositionDrawer from '../components/CallDispositionDrawer';
+import WhatsAppIcon from '../components/WhatsAppIcon';
+import { openWhatsAppWithTemplate } from '../utils/whatsapp';
+import { CRM_TIMEZONE, formatDateTimeIST, formatTimeOnlyIST, getISTYmd, getISTDateTimeLocalValue, parseISTDateTimeLocalToISO } from '../utils/dateTime';
 import './MyLeads.css';
+
+const CB_DISPS = [
+  { key: 'NotInterested', label: 'Not Interested' },
+  { key: 'DoNotCall', label: 'Do Not Call' },
+  { key: 'Invalid', label: 'Invalid / Wrong No.' },
+  { key: 'LanguageBarrier', label: 'Language Barrier' },
+  { key: 'CallBack', label: 'Reschedule Call Back' },
+  { key: 'Appointment', label: 'Appointment' },
+  { key: 'Lead', label: 'Lead' },
+];
 
 const MyCallbacks = () => {
   const { user } = useAuth();
+  const { socket } = useSocket();
   const navigate = useNavigate();
   const [callbacks, setCallbacks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [selectedCb, setSelectedCb] = useState(null);
+  const [editCb, setEditCb] = useState(null);
+  const [requiredDisposeMode, setRequiredDisposeMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const isDeleteCbCompany =
+    user?.role === 'agent' && user?.featureConfig?.behavior?.callbackPolicy === 'delete_on_call_or_workflow';
   const [searchTerm,  setSearchTerm]  = useState('');
   const [page,        setPage]        = useState(1);
   const [limit]                       = useState(50);
@@ -48,6 +68,31 @@ const MyCallbacks = () => {
   };
 
   useEffect(() => { fetchCallbacks(); }, [page, limit, searchTerm]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const h = () => fetchCallbacks();
+    ['contact_disposed', 'contacts_updated', 'lead_updated', 'lead_disposed'].forEach(ev => socket.on(ev, h));
+    return () => ['contact_disposed', 'contacts_updated', 'lead_updated', 'lead_disposed'].forEach(ev => socket.off(ev, h));
+  }, [socket, page, limit, searchTerm]);
+
+  const openChangeDisposition = (cb, requiredMode = false) => {
+    setRequiredDisposeMode(requiredMode);
+    setEditCb(cb);
+  };
+
+  const handleDirectCall = async (cb, phone) => {
+    if (phone && phone !== 'N/A') {
+      window.location.href = `tel:${String(phone).replace(/[^\d+]/g, '')}`;
+    }
+    const targetId = cb.contactId || cb._id;
+    openChangeDisposition(cb, isDeleteCbCompany);
+    try {
+      await api.post(`/contacts/${targetId}/schedule-called`, { type: 'callback', skipLog: true });
+    } catch {
+      // Non-blocking
+    }
+  };
 
   const handleContactNow = async (cb) => {
     const cbTime = new Date(cb.callBackDt).getTime();
@@ -161,12 +206,12 @@ const MyCallbacks = () => {
 
   const isToday = (dateStr) => {
     if (!dateStr) return true; // Treat null/requeued as due today
-    return new Date(dateStr).toDateString() === new Date().toDateString();
+    return getISTYmd(dateStr) === getISTYmd();
   };
 
   const formatTime = (dateStr) => {
     if (!dateStr) return 'In Queue';
-    return new Date(dateStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    return formatTimeOnlyIST(dateStr, { second: undefined });
   };
 
   const formatMonthDay = (dateStr) => {
@@ -174,13 +219,14 @@ const MyCallbacks = () => {
       return { month: 'DUE', day: 'NOW', time: 'In Queue', year: '', isPast: false };
     }
     const d = new Date(dateStr);
-    const currYear = new Date().getFullYear();
-    const cbYear = d.getFullYear();
+    const currYear = getISTYmd().slice(0, 4);
+    const cbYmd = getISTYmd(d);
+    const cbYear = cbYmd.slice(0, 4);
     return {
-      month: d.toLocaleDateString('en-IN', { month: 'short' }).toUpperCase(),
-      day: d.getDate(),
+      month: d.toLocaleDateString('en-IN', { timeZone: CRM_TIMEZONE, month: 'short' }).toUpperCase(),
+      day: Number(cbYmd.slice(8, 10)),
       time: formatTime(dateStr),
-      year: cbYear !== currYear ? String(cbYear) : '',
+      year: cbYear !== currYear ? cbYear : '',
       isPast: d.getTime() < (Date.now() - 30 * 60 * 1000)
     };
   };
@@ -354,7 +400,7 @@ const MyCallbacks = () => {
                   <th>Source & Status</th>
                   <th>Callback Date</th>
                   <th>Remarks</th>
-                  <th className="excel-actions-header" style={{ minWidth: 185, width: 185 }}>Actions</th>
+                  <th className="excel-actions-header" style={{ minWidth: 270, width: 270 }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -469,7 +515,7 @@ const MyCallbacks = () => {
                   <th>Source & Status</th>
                   <th>Callback Date</th>
                   <th>Remarks</th>
-                  <th className="excel-actions-header" style={{ minWidth: 185, width: 185 }}>Actions</th>
+                  <th className="excel-actions-header" style={{ minWidth: 270, width: 270 }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -578,16 +624,45 @@ const MyCallbacks = () => {
                         </div>
                       </td>
 
-                      <td className="excel-actions-cell" style={{ minWidth: 185, width: 185 }}>
+                      <td className="excel-actions-cell" style={{ minWidth: 325, width: 325 }}>
                         <div className="excel-actions-wrapper">
+                          {phone !== 'N/A' && (
+                            <>
+                              <button
+                                type="button"
+                                className="excel-action-btn call-btn"
+                                onClick={() => handleDirectCall(cb, phone)}
+                                title="Call & Dispose Callback"
+                              >
+                                <PhoneCall size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="excel-action-btn whatsapp-btn"
+                                onClick={() => openWhatsAppWithTemplate({ phone, name, fields })}
+                                title="Message on WhatsApp"
+                              >
+                                <WhatsAppIcon size={14} fill="#ffffff" />
+                              </button>
+                            </>
+                          )}
                           <button
                             className="excel-action-btn call-btn"
                             onClick={() => handleContactNow(cb)}
                             title="Add Callback to Workflow Queue"
-                            style={{ width: 'auto', padding: '0 11px', gap: 5, fontSize: '0.72rem', fontWeight: 700, whiteSpace: 'nowrap' }}
+                            style={{ width: 'auto', padding: '0 10px', gap: 5, fontSize: '0.72rem', fontWeight: 700, whiteSpace: 'nowrap' }}
                           >
                             <RotateCw size={12} />
-                            <span>Add to Workflow</span>
+                            <span>Workflow</span>
+                          </button>
+                          <button
+                            className="excel-action-btn"
+                            onClick={() => openChangeDisposition(cb)}
+                            title="Change Disposition (e.g. Not Interested)"
+                            style={{ width: 'auto', padding: '0 10px', gap: 5, fontSize: '0.72rem', fontWeight: 700, whiteSpace: 'nowrap', background: 'rgba(99, 102, 241, 0.1)', color: 'var(--primary)', border: '1px solid rgba(99, 102, 241, 0.25)' }}
+                          >
+                            <Edit3 size={12} />
+                            <span>Disposition</span>
                           </button>
                           {user?.role === 'admin' && (
                             <button
@@ -632,19 +707,30 @@ const MyCallbacks = () => {
             <strong style={{ color: 'var(--text-primary)' }}>{selectedCb?.fields?.Name || selectedCb?.fields?.name || 'This lead'}</strong> has a callback scheduled for:
             <div style={{ backgroundColor: 'var(--bg-surface-2)', padding: '14px 16px', borderRadius: '12px', margin: '16px 0', border: '1px solid var(--border)' }}>
               <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--primary)' }}>
-                {new Date(selectedCb.callBackDt).toLocaleString('en-IN', {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit'
-                })}
+                {formatDateTimeIST(selectedCb.callBackDt, { weekday: 'short' })}
               </div>
             </div>
             The callback time has not yet arrived. Do you want to add this contact back to your workflow queue anyway?
           </div>
         )}
       </RightDrawer>
+
+      {/* Full Workflow-Parity Callback Call Disposition Drawer */}
+      <CallDispositionDrawer
+        isOpen={!!editCb}
+        contact={editCb}
+        required={requiredDisposeMode}
+        callSource="callbacks"
+        onClose={() => {
+          setEditCb(null);
+          setRequiredDisposeMode(false);
+        }}
+        onDisposed={() => {
+          setEditCb(null);
+          setRequiredDisposeMode(false);
+          fetchCallbacks();
+        }}
+      />
 
       <style>{`
         .appt-card {

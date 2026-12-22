@@ -2,9 +2,45 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../utils/api';
 import { useSocket } from '../contexts/SocketContext';
-import { Users as UsersIcon, Plus, Edit2, Shield, UserCheck, Search, X, Trash2, Eye, EyeOff, Copy, Check, Building2 } from 'lucide-react';
+import { Users as UsersIcon, Plus, Edit2, Shield, UserCheck, Search, X, Trash2, Eye, EyeOff, Copy, Check, Building2, Sliders } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import RightDrawer from '../components/RightDrawer';
+
+const FEATURE_MODULE_LABELS = [
+  { key: 'agentWorkflow', label: 'Agent Workflow Queue' },
+  { key: 'allContacts', label: 'All Contacts Directory' },
+  { key: 'allContactsCallDispose', label: 'All Contacts Call & Dispose' },
+  { key: 'leadTracking', label: 'Lead Tracking' },
+  { key: 'appointments', label: 'Appointments' },
+  { key: 'callbacks', label: 'Callbacks' },
+  { key: 'hungUpCalls', label: 'Hung Up Calls' },
+  { key: 'dataImport', label: 'Data Import / Upload' },
+  { key: 'reports', label: 'Reports & Analytics' },
+  { key: 'reportsDownload', label: 'Report Downloads (CSV / XLSX)' },
+  { key: 'agentLogs', label: 'Agent Activity Logs' },
+  { key: 'userManagement', label: 'User Management (Add / Edit Staff)' },
+  { key: 'whatsappTemplates', label: 'WhatsApp Templates Manager' },
+  { key: 'whatsappMessaging', label: 'WhatsApp Quick Messaging' },
+];
+
+const PARTIAL_MODULE_PRESET = {
+  userManagement: false,
+  dataImport: false,
+  allContacts: true,
+  allContactsCallDispose: true,
+  leadTracking: true,
+  appointments: true,
+  callbacks: true,
+  hungUpCalls: false,
+  reports: true,
+  reportsDownload: false,
+  agentLogs: false,
+  whatsappTemplates: false,
+  whatsappMessaging: true,
+  agentWorkflow: true,
+};
+
+const FULL_MODULE_PRESET = Object.fromEntries(FEATURE_MODULE_LABELS.map((m) => [m.key, true]));
 
 const Users = () => {
   const { user }   = useAuth();
@@ -38,6 +74,84 @@ const Users = () => {
   const [showReactivateModal, setShowReactivateModal] = useState(false);
   const [dispositionData, setDispositionData]           = useState({ action: 'reassign', newTlId: '' });
   const [affectedAgentsCount, setAffectedAgentsCount]   = useState(0);
+
+  // SuperAdmin Admin Feature & Workflow Configuration state
+  const [configAdmin, setConfigAdmin] = useState(null);
+  const [featureForm, setFeatureForm] = useState({
+    accessMode: 'full',
+    modules: { ...FULL_MODULE_PRESET },
+    behavior: { callbackPolicy: 'default', appointmentPolicy: 'default' },
+  });
+  const [savingConfig, setSavingConfig] = useState(false);
+
+  const openFeatureConfigDrawer = async (adminUser) => {
+    setConfigAdmin(adminUser);
+    const existing = adminUser.featureConfig || {};
+    setFeatureForm({
+      accessMode: existing.accessMode || 'full',
+      modules: { ...FULL_MODULE_PRESET, ...(existing.modules || {}) },
+      behavior: {
+        callbackPolicy: existing.behavior?.callbackPolicy || 'default',
+        appointmentPolicy: existing.behavior?.appointmentPolicy || 'default',
+      },
+    });
+    try {
+      const res = await api.get(`/users/${adminUser._id}/feature-config`);
+      if (res.data?.featureConfig) {
+        const fc = res.data.featureConfig;
+        setFeatureForm({
+          accessMode: fc.accessMode || 'full',
+          modules: { ...FULL_MODULE_PRESET, ...(fc.modules || {}) },
+          behavior: {
+            callbackPolicy: fc.behavior?.callbackPolicy || 'default',
+            appointmentPolicy: fc.behavior?.appointmentPolicy || 'default',
+          },
+        });
+      }
+    } catch {
+      // Fall back to cached config
+    }
+  };
+
+  const applyAccessPreset = (mode) => {
+    setFeatureForm((prev) => ({
+      ...prev,
+      accessMode: mode,
+      modules:
+        mode === 'full'
+          ? { ...FULL_MODULE_PRESET }
+          : mode === 'partial'
+          ? { ...PARTIAL_MODULE_PRESET }
+          : prev.modules,
+    }));
+  };
+
+  const toggleFeatureModule = (key) => {
+    setFeatureForm((prev) => ({
+      ...prev,
+      accessMode: 'custom',
+      modules: {
+        ...prev.modules,
+        [key]: !prev.modules[key],
+      },
+    }));
+  };
+
+  const handleSaveFeatureConfig = async (e) => {
+    e.preventDefault();
+    if (!configAdmin) return;
+    setSavingConfig(true);
+    try {
+      await api.put(`/users/${configAdmin._id}/feature-config`, featureForm);
+      setConfigAdmin(null);
+      fetchUsers();
+      alert('Admin permissions & workflow rules updated!');
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to update admin settings');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
  
   const fetchUsers = async () => {
     try {
@@ -524,7 +638,18 @@ const Users = () => {
                     )}
                     {(isSuperAdmin || isAdmin) && (
                       <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+                          {isSuperAdmin && u.role === 'admin' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ padding: '4px 10px', fontSize: '0.73rem', gap: 5, fontWeight: 700, borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                              onClick={() => openFeatureConfigDrawer(u)}
+                              title="Configure Admin Features & Workflow Behavior"
+                            >
+                              <Sliders size={13} /> Access & Rules
+                            </button>
+                          )}
                           <button className="btn btn-outline btn-icon" onClick={() => openModal(u)} title="Edit"><Edit2 size={15} /></button>
                           {isSuperAdmin && u.role !== 'superadmin' && (
                             <button className="btn btn-outline btn-icon" style={{ color: 'var(--danger)', borderColor: 'var(--danger-light)' }} onClick={() => handleDelete(u._id)} title="Delete User">
@@ -760,6 +885,135 @@ const Users = () => {
         <p style={{ fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: 0 }}>
           Would you also like to set these <strong>{affectedAgentsCount}</strong> agents to <strong>Active</strong> status?
         </p>
+      </RightDrawer>
+
+      {/* SuperAdmin Feature & Lifecycle Config Drawer */}
+      <RightDrawer
+        isOpen={!!configAdmin}
+        onClose={() => setConfigAdmin(null)}
+        disableClose={savingConfig}
+        wide
+        title="Admin Access & Workflow Rules"
+        subtitle={configAdmin ? `${configAdmin.name} (@${configAdmin.username})` : ''}
+        icon={<Sliders size={18} color="var(--primary)" />}
+        footer={
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => setConfigAdmin(null)} disabled={savingConfig}>
+              Cancel
+            </button>
+            <button type="submit" form="admin-feature-config-form" className="btn btn-primary" disabled={savingConfig}>
+              {savingConfig ? 'Saving Rules...' : 'Save Configuration'}
+            </button>
+          </>
+        }
+      >
+        {configAdmin && (
+          <form id="admin-feature-config-form" onSubmit={handleSaveFeatureConfig} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div>
+              <label style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: 8 }}>
+                Connection / Access Level
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {[
+                  { key: 'full', label: 'Full Access', desc: 'All CRM modules' },
+                  { key: 'partial', label: 'Partial Access', desc: 'Core agent/ops only' },
+                  { key: 'custom', label: 'Custom', desc: 'Fine-tuned toggles' },
+                ].map((opt) => {
+                  const active = featureForm.accessMode === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => applyAccessPreset(opt.key)}
+                      style={{
+                        padding: '10px 10px',
+                        borderRadius: 10,
+                        border: active ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+                        background: active ? 'var(--primary-light)' : 'var(--bg-surface-2)',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ fontWeight: 800, fontSize: '0.82rem', color: active ? 'var(--primary)' : 'var(--text-primary)' }}>{opt.label}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 2 }}>{opt.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: 8 }}>
+                Allowed Functionalities (Admin & Organization Staff)
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
+                {FEATURE_MODULE_LABELS.map((item) => {
+                  const enabled = featureForm.modules?.[item.key] !== false;
+                  return (
+                    <label
+                      key={item.key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        padding: '9px 12px',
+                        borderRadius: 10,
+                        border: '1px solid var(--border)',
+                        background: enabled ? 'rgba(16,185,129,0.06)' : 'var(--bg-surface-2)',
+                        cursor: 'pointer',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>{item.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={() => toggleFeatureModule(item.key)}
+                        style={{ width: 16, height: 16, accentColor: 'var(--primary)', cursor: 'pointer' }}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ padding: 14, borderRadius: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-primary)' }}>
+                Callback & Appointment Data Behavior
+              </div>
+
+              <div className="input-group" style={{ marginBottom: 0 }}>
+                <label>Callbacks Lifecycle Rule</label>
+                <select
+                  className="input-field"
+                  value={featureForm.behavior?.callbackPolicy || 'default'}
+                  onChange={(e) => setFeatureForm((p) => ({ ...p, behavior: { ...p.behavior, callbackPolicy: e.target.value } }))}
+                  style={{ marginBottom: 0 }}
+                >
+                  <option value="default">Standard (Stay on retry/workflow, remove when completed)</option>
+                  <option value="delete_on_call_or_workflow">Delete from Callbacks after making Call or Adding to Workflow</option>
+                  <option value="retain_after_complete">Keep / Retain in Callbacks even after completing disposition</option>
+                </select>
+              </div>
+
+              <div className="input-group" style={{ marginBottom: 0 }}>
+                <label>Appointments Lifecycle Rule</label>
+                <select
+                  className="input-field"
+                  value={featureForm.behavior?.appointmentPolicy || 'default'}
+                  onChange={(e) => setFeatureForm((p) => ({ ...p, behavior: { ...p.behavior, appointmentPolicy: e.target.value } }))}
+                  style={{ marginBottom: 0 }}
+                >
+                  <option value="default">Standard (Stay on retry/workflow, remove when completed)</option>
+                  <option value="delete_on_call_or_workflow">Delete from Appointments after making Call or Adding to Workflow</option>
+                  <option value="retain_after_complete">Keep / Retain in Appointments even after completing disposition</option>
+                </select>
+              </div>
+            </div>
+          </form>
+        )}
       </RightDrawer>
     </div>
   );

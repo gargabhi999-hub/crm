@@ -32,6 +32,7 @@ const { createRateLimiter } = require('../shared/rateLimiter');
 const { broadcast } = require('../shared/notificationClient');
 const { sendPasswordResetEmail, sendPasswordChangedEmail } = require('../shared/mailService');
 const { requireTurnstile, getTurnstileConfig } = require('../shared/cloudflareService');
+const { resolveUserFeatureConfig } = require('../shared/adminConfig');
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
@@ -387,6 +388,7 @@ function createAuthRouter() {
           tlId: true,
           adminId: true,
           receiverMail: true,
+          featureConfig: true,
           active: true,
           tokenVersion: true,
           passwordChangedAt: true,
@@ -434,7 +436,10 @@ function createAuthRouter() {
         accessToken,
         csrfToken,
         ...(isMobileClient ? { refreshToken } : {}),
-        user: sanitizeUser(updatedUser),
+        user: sanitizeUser({
+          ...updatedUser,
+          featureConfig: await resolveUserFeatureConfig(updatedUser),
+        }),
       });
     } catch (err) {
       console.error('❌ [AUTH LOGIN ERROR]:', err.message);
@@ -465,6 +470,7 @@ function createAuthRouter() {
               tlId: true,
               adminId: true,
               receiverMail: true,
+              featureConfig: true,
               active: true,
               isDeleted: true,
               tokenVersion: true,
@@ -535,7 +541,10 @@ function createAuthRouter() {
         accessToken,
         csrfToken,
         ...(isMobileClient ? { refreshToken: nextRawToken } : {}),
-        user: sanitizeUser(existing.user),
+        user: sanitizeUser({
+          ...existing.user,
+          featureConfig: await resolveUserFeatureConfig(existing.user),
+        }),
       });
     } catch (err) {
       console.error('❌ [AUTH REFRESH ERROR]:', err.message);
@@ -896,6 +905,7 @@ function createAuthRouter() {
             tlId: true,
             adminId: true,
             receiverMail: true,
+            featureConfig: true,
             active: true,
             tokenVersion: true,
             passwordChangedAt: true,
@@ -931,7 +941,10 @@ function createAuthRouter() {
         accessToken,
         csrfToken,
         ...(isMobileClient ? { refreshToken } : {}),
-        user: sanitizeUser(updatedUser),
+        user: sanitizeUser({
+          ...updatedUser,
+          featureConfig: await resolveUserFeatureConfig(updatedUser),
+        }),
       });
     } catch (err) {
       console.error('❌ [AUTH CHANGE PASSWORD ERROR]:', err.message);

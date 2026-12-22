@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { 
-  Clock, Search, Calendar, RefreshCw, Coffee, Activity, User, ShieldAlert, CheckCircle2, ArrowLeft, Users, AlertTriangle, FileSpreadsheet
+  Clock, Search, Calendar, RefreshCw, Coffee, Activity, User, ShieldAlert, CheckCircle2, ArrowLeft, Users, AlertTriangle, FileSpreadsheet, Smartphone, Globe
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
+import { formatDateOnlyIST, formatTimeOnlyIST } from '../utils/dateTime';
 import './MyLeads.css';
 
 const AgentLogs = () => {
@@ -16,6 +17,7 @@ const AgentLogs = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [companies, setCompanies] = useState([]);
   const [selectedAdmin, setSelectedAdmin] = useState('');
+  const [platformFilter, setPlatformFilter] = useState('all'); // all, app, website
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // all, active, break, overtime
@@ -76,15 +78,9 @@ const AgentLogs = () => {
     return result;
   };
 
-  const formatTime = (dateString) => {
-    if (!dateString) return '—';
-    return new Date(dateString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  };
+  const formatTime = (dateString) => formatTimeOnlyIST(dateString);
 
-  const formatDate = (dateString) => {
-    if (!dateString) return '—';
-    return new Date(dateString).toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
-  };
+  const formatDate = (dateString) => formatDateOnlyIST(dateString);
 
   const calculateGrossDuration = (loginAt, logoutAt) => {
     const login = new Date(loginAt).getTime();
@@ -92,7 +88,7 @@ const AgentLogs = () => {
     return Math.max(0, Math.floor((logout - login) / 1000));
   };
 
-  // Filter logs by search term and status tab
+  // Filter logs by search term, platform, and status tab
   const filteredLogs = logs.filter(log => {
     // 1. Search term filter
     const term = searchTerm.toLowerCase().trim();
@@ -100,12 +96,18 @@ const AgentLogs = () => {
       const matchesSearch = 
         (log.agentName && log.agentName.toLowerCase().includes(term)) ||
         (log.agentEmail && log.agentEmail.toLowerCase().includes(term)) ||
-        (log.tlName && log.tlName.toLowerCase().includes(term));
+        (log.tlName && log.tlName.toLowerCase().includes(term)) ||
+        (log.platform && log.platform.toLowerCase().includes(term));
       
       if (!matchesSearch) return false;
     }
 
-    // 2. Status filter
+    // 2. Platform filter (SuperAdmin)
+    if (user?.role === 'superadmin' && platformFilter !== 'all') {
+      if ((log.platform || '').toLowerCase() !== platformFilter) return false;
+    }
+
+    // 3. Status filter
     const isCurrentlyActive = !log.logoutAt;
     if (statusFilter === 'active') {
       return isCurrentlyActive && !log.activeBreakType;
@@ -121,6 +123,8 @@ const AgentLogs = () => {
   // Calculate live statistics for metrics ribbon
   const activeSessions = logs.filter(l => !l.logoutAt).length;
   const breakSessions = logs.filter(l => !l.logoutAt && l.activeBreakType).length;
+  const appSessions = logs.filter(l => l.platform === 'app').length;
+  const websiteSessions = logs.filter(l => l.platform === 'website').length;
   const overtimeSessions = logs.filter(l => {
     return l.lunchDuration > limits.lunch || l.bioDuration > limits.bio || l.teaDuration > limits.tea;
   }).length;
@@ -321,17 +325,29 @@ const AgentLogs = () => {
           </div>
 
           {user?.role === 'superadmin' && (
-            <select
-              className="input-field"
-              value={selectedAdmin}
-              onChange={e => setSelectedAdmin(e.target.value)}
-              style={{ margin: 0, minWidth: 200, flex: '0 1 220px', background: '#fff', borderRadius: 10, border: '1px solid var(--border)' }}
-            >
-              <option value="">All Companies</option>
-              {companies.map(c => (
-                <option key={c.id} value={c.id}>{c.name} (@{c.username})</option>
-              ))}
-            </select>
+            <>
+              <select
+                className="input-field"
+                value={selectedAdmin}
+                onChange={e => setSelectedAdmin(e.target.value)}
+                style={{ margin: 0, minWidth: 200, flex: '0 1 220px', background: '#fff', borderRadius: 10, border: '1px solid var(--border)' }}
+              >
+                <option value="">All Companies</option>
+                {companies.map(c => (
+                  <option key={c.id} value={c.id}>{c.name} (@{c.username})</option>
+                ))}
+              </select>
+              <select
+                className="input-field"
+                value={platformFilter}
+                onChange={e => setPlatformFilter(e.target.value)}
+                style={{ margin: 0, minWidth: 160, flex: '0 1 180px', background: '#fff', borderRadius: 10, border: '1px solid var(--border)' }}
+              >
+                <option value="all">All Platforms</option>
+                <option value="app">Mobile App</option>
+                <option value="website">Website</option>
+              </select>
+            </>
           )}
 
           {/* Date range filters */}
@@ -358,12 +374,13 @@ const AgentLogs = () => {
               />
             </div>
 
-            {(startDate || endDate || searchTerm) && (
+            {(startDate || endDate || searchTerm || (user?.role === 'superadmin' && platformFilter !== 'all')) && (
               <button
                 onClick={() => {
                   setStartDate('');
                   setEndDate('');
                   setSearchTerm('');
+                  setPlatformFilter('all');
                 }}
                 style={{
                   background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer', marginLeft: 8
@@ -441,6 +458,16 @@ const AgentLogs = () => {
               <span className="excel-stat-pill" style={{ color: '#d97706' }}>
                 On Break: <strong>{breakSessions}</strong>
               </span>
+              {user?.role === 'superadmin' && (
+                <>
+                  <span className="excel-stat-pill" style={{ color: '#6366f1' }}>
+                    App: <strong>{appSessions}</strong>
+                  </span>
+                  <span className="excel-stat-pill" style={{ color: '#0284c7' }}>
+                    Website: <strong>{websiteSessions}</strong>
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -452,6 +479,7 @@ const AgentLogs = () => {
                 <tr>
                   <th className="sticky-col-index">#</th>
                   <th className="sticky-col-name">Agent Details</th>
+                  {user?.role === 'superadmin' && <th>Platform</th>}
                   <th>Date</th>
                   <th>Session Times</th>
                   <th>Gross Login</th>
@@ -476,6 +504,7 @@ const AgentLogs = () => {
                       </div>
                     </td>
                     <td><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
+                    {user?.role === 'superadmin' && <td><div className="skeleton" style={{ height: 22, width: 72, borderRadius: 999 }} /></td>}
                     <td><div className="skeleton" style={{ height: 13, width: 106 }} /></td>
                     <td><div className="skeleton" style={{ height: 13, width: 58 }} /></td>
                     <td><div className="skeleton" style={{ height: 13, width: 78 }} /></td>
@@ -503,6 +532,7 @@ const AgentLogs = () => {
                 <tr>
                   <th className="sticky-col-index">#</th>
                   <th className="sticky-col-name">Agent Details</th>
+                  {user?.role === 'superadmin' && <th>Platform</th>}
                   <th>Date</th>
                   <th>Session Times</th>
                   <th>Gross Login</th>
@@ -550,6 +580,46 @@ const AgentLogs = () => {
                           </div>
                         </div>
                       </td>
+
+                      {user?.role === 'superadmin' && (
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          {log.platform === 'app' ? (
+                            <span
+                              className="badge"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '3px 9px',
+                                background: 'rgba(99, 102, 241, 0.12)',
+                                color: '#4f46e5',
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                              }}
+                            >
+                              <Smartphone size={11} /> App
+                            </span>
+                          ) : log.platform === 'website' ? (
+                            <span
+                              className="badge"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '3px 9px',
+                                background: 'rgba(14, 165, 233, 0.12)',
+                                color: '#0284c7',
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                              }}
+                            >
+                              <Globe size={11} /> Website
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>—</span>
+                          )}
+                        </td>
+                      )}
 
                       <td className="excel-date-cell">
                         <span className="excel-date-day">{formatDate(log.loginAt)}</span>

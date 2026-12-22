@@ -2,9 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
-import { Calendar, Clock, Phone, ChevronRight, Bell, User, AlertTriangle, X, Check, Trash2, FileSpreadsheet, ChevronLeft, RotateCw } from 'lucide-react';
+import { Calendar, Clock, Phone, ChevronRight, Bell, User, AlertTriangle, X, Check, Trash2, FileSpreadsheet, ChevronLeft, RotateCw, PhoneCall } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import RightDrawer from '../components/RightDrawer';
+import CallDispositionDrawer from '../components/CallDispositionDrawer';
+import WhatsAppIcon from '../components/WhatsAppIcon';
+import { openWhatsAppWithTemplate } from '../utils/whatsapp';
+import { CRM_TIMEZONE, formatDateTimeIST, formatTimeOnlyIST, getISTYmd } from '../utils/dateTime';
 import './MyLeads.css';
 
 const MyAppointments = () => {
@@ -14,6 +18,10 @@ const MyAppointments = () => {
   const [loading,      setLoading]      = useState(true);
   const [showModal,    setShowModal]    = useState(false);
   const [selectedApp,  setSelectedApp]  = useState(null);
+  const [editAppt,     setEditAppt]     = useState(null);
+  const [requiredDisposeMode, setRequiredDisposeMode] = useState(false);
+  const isDeleteApptCompany =
+    user?.role === 'agent' && user?.featureConfig?.behavior?.appointmentPolicy === 'delete_on_call_or_workflow';
   const [selectedIds,  setSelectedIds]  = useState([]);
   const [searchTerm,   setSearchTerm]   = useState('');
   const [page,         setPage]         = useState(1);
@@ -151,21 +159,36 @@ const MyAppointments = () => {
   };
 
   const isToday = (dateStr) =>
-    new Date(dateStr).toDateString() === new Date().toDateString();
+    Boolean(dateStr) && getISTYmd(dateStr) === getISTYmd();
 
   const formatTime = (dateStr) =>
-    new Date(dateStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    formatTimeOnlyIST(dateStr, { second: undefined });
+
+  const handleDirectCall = async (app, phone) => {
+    if (phone && phone !== 'N/A') {
+      window.location.href = `tel:${String(phone).replace(/[^\d+]/g, '')}`;
+    }
+    const targetId = app.contactId || app._id;
+    setRequiredDisposeMode(isDeleteApptCompany);
+    setEditAppt(app);
+    try {
+      await api.post(`/contacts/${targetId}/schedule-called`, { type: 'appointment', skipLog: true });
+    } catch {
+      // Non-blocking
+    }
+  };
 
   const formatMonthDay = (dateStr) => {
     if (!dateStr) return { month: 'DUE', day: 'NOW', time: 'In Queue', year: '', isPast: false };
     const d = new Date(dateStr);
-    const currYear = new Date().getFullYear();
-    const apptYear = d.getFullYear();
+    const currYear = getISTYmd().slice(0, 4);
+    const apptYmd = getISTYmd(d);
+    const apptYear = apptYmd.slice(0, 4);
     return {
-      month: d.toLocaleDateString('en-IN', { month: 'short' }).toUpperCase(),
-      day:   d.getDate(),
+      month: d.toLocaleDateString('en-IN', { timeZone: CRM_TIMEZONE, month: 'short' }).toUpperCase(),
+      day:   Number(apptYmd.slice(8, 10)),
       time:  formatTime(dateStr),
-      year:  apptYear !== currYear ? String(apptYear) : '',
+      year:  apptYear !== currYear ? apptYear : '',
       isPast: d.getTime() < (Date.now() - 30 * 60 * 1000)
     };
   };
@@ -415,7 +438,11 @@ const MyAppointments = () => {
                       </td>
 
                       <td>
-                        {today ? (
+                        {app.status && String(app.status).startsWith('Completed') ? (
+                          <span className="badge badge-success" style={{ fontSize: '0.68rem', padding: '3px 8px', fontWeight: 800 }}>
+                            {app.status}
+                          </span>
+                        ) : today ? (
                           <span className="badge badge-primary" style={{ fontSize: '0.68rem', padding: '3px 8px', fontWeight: 800 }}>
                             Appointment Today
                           </span>
@@ -444,8 +471,28 @@ const MyAppointments = () => {
                         </div>
                       </td>
 
-                      <td className="excel-actions-cell" style={{ minWidth: 185, width: 185 }}>
+                      <td className="excel-actions-cell" style={{ minWidth: 250, width: 250 }}>
                         <div className="excel-actions-wrapper">
+                          {phone !== 'N/A' && (
+                            <>
+                              <button
+                                type="button"
+                                className="excel-action-btn call-btn"
+                                onClick={() => handleDirectCall(app, phone)}
+                                title="Call Customer"
+                              >
+                                <PhoneCall size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="excel-action-btn whatsapp-btn"
+                                onClick={() => openWhatsAppWithTemplate({ phone, name, fields })}
+                                title="Message on WhatsApp"
+                              >
+                                <WhatsAppIcon size={14} fill="#ffffff" />
+                              </button>
+                            </>
+                          )}
                           <button
                             className="excel-action-btn call-btn"
                             onClick={() => handleContactNow(app)}
@@ -511,6 +558,22 @@ const MyAppointments = () => {
           </div>
         )}
       </RightDrawer>
+
+      <CallDispositionDrawer
+        isOpen={!!editAppt}
+        contact={editAppt}
+        required={requiredDisposeMode}
+        callSource="appointments"
+        onClose={() => {
+          setEditAppt(null);
+          setRequiredDisposeMode(false);
+        }}
+        onDisposed={() => {
+          setEditAppt(null);
+          setRequiredDisposeMode(false);
+          fetchAppointments();
+        }}
+      />
 
       <style>{`
         .appt-card {

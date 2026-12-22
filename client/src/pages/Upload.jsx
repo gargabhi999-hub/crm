@@ -5,6 +5,7 @@ import api from '../utils/api';
 import { UploadCloud, FileSpreadsheet, Trash2, Download, Share2, X, CheckCircle2, Star, Square, CheckSquare, AlertCircle } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import RightDrawer from '../components/RightDrawer';
+import { formatDateOnlyIST, formatTimeOnlyIST } from '../utils/dateTime';
 
 const Upload = () => {
   const { user }   = useAuth();
@@ -406,8 +407,8 @@ const Upload = () => {
                     <td><span className="badge badge-success">{b.agentName}</span></td>
                     <td style={{ fontWeight: 700 }}>{b.totalContacts}</td>
                     <td>
-                      <div style={{ fontSize: '0.875rem' }}>{new Date(b.uploadedAt).toLocaleDateString()}</div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{new Date(b.uploadedAt).toLocaleTimeString()}</div>
+                      <div style={{ fontSize: '0.875rem' }}>{formatDateOnlyIST(b.uploadedAt)}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{formatTimeOnlyIST(b.uploadedAt, { second: undefined })}</div>
                     </td>
                     {['admin', 'tl'].includes(user?.role) && (
                       <td style={{ textAlign: 'right' }}>

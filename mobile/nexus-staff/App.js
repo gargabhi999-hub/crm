@@ -24,6 +24,7 @@ import SideDrawer from '../shared/components/SideDrawer';
 import BreakTimerOverlay from '../shared/components/BreakTimerOverlay';
 import NotificationsModal from '../shared/components/NotificationsModal';
 import DueTaskModal from '../shared/components/DueTaskModal';
+import WhatsAppTemplatePickerModal from '../shared/components/WhatsAppTemplatePickerModal';
 import LoginScreen from '../shared/screens/LoginScreen';
 import DashboardScreen from '../shared/screens/DashboardScreen';
 import WorkflowScreen from '../shared/screens/WorkflowScreen';
@@ -107,7 +108,7 @@ const TLToolsScreen = ({ activeSubTab }) => {
 };
 
 const StaffShell = () => {
-  const { user, logout, activeBreak, setActiveBreak, recordActivity } = useAuth();
+  const { user, logout, activeBreak, setActiveBreak, recordActivity, refreshUser, hasFeature } = useAuth();
   const { socket } = useSocket();
   const insets = useSafeAreaInsets();
 
@@ -384,6 +385,13 @@ const StaffShell = () => {
       syncStaffReminders();
     };
 
+    const onConfigUpdated = (payload) => {
+      const myAdminId = user?.role === 'admin' ? (user._id || user.id) : user?.adminId;
+      if (!payload?.adminId || payload.adminId === myAdminId) {
+        refreshUser();
+      }
+    };
+
     socket.on('appointment_reminder', onAppt);
     socket.on('appointment_breached', onApptBreached);
     socket.on('callback_reminder', onCb);
@@ -392,6 +400,7 @@ const StaffShell = () => {
     socket.on('staff_login', onStaffLogin);
     socket.on('agent_status_changed', onAgentStatus);
     socket.on('batch_uploaded', onBatch);
+    socket.on('feature_config_updated', onConfigUpdated);
     ['contact_disposed', 'contacts_updated', 'lead_disposed', 'lead_updated', 'appointment_scheduled', 'appointment_cancelled'].forEach((ev) =>
       socket.on(ev, onScheduleMutated)
     );
@@ -404,11 +413,12 @@ const StaffShell = () => {
       socket.off('staff_login', onStaffLogin);
       socket.off('agent_status_changed', onAgentStatus);
       socket.off('batch_uploaded', onBatch);
+      socket.off('feature_config_updated', onConfigUpdated);
       ['contact_disposed', 'contacts_updated', 'lead_disposed', 'lead_updated', 'appointment_scheduled', 'appointment_cancelled'].forEach((ev) =>
         socket.off(ev, onScheduleMutated)
       );
     };
-  }, [socket, user, isTl, syncStaffReminders]);
+  }, [socket, user, isTl, syncStaffReminders, refreshUser]);
 
   const handleEndBreak = async () => {
     try {
@@ -419,26 +429,27 @@ const StaffShell = () => {
     }
   };
 
-  const drawerItems = isTl
+  const drawerItems = (isTl
     ? [
         { key: 'Dashboard', route: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { key: 'Contacts', route: 'Contacts', label: 'All Contacts', icon: Database },
-        { key: 'Leads', route: 'Leads', label: 'Leads', icon: Star },
-        { key: 'Schedule', route: 'Schedule', label: 'Schedule & Hung Up', icon: Calendar },
-        { key: 'Upload', route: 'Tools', subTab: 'upload', label: 'Data Import', icon: UploadCloud },
-        { key: 'Reports', route: 'Tools', subTab: 'reports', label: 'Reports', icon: BarChart2 },
-        { key: 'Users', route: 'Tools', subTab: 'users', label: 'Team Users', icon: Users },
-        { key: 'Logs', route: 'Tools', subTab: 'logs', label: 'Agent Logs', icon: Activity },
+        { key: 'Contacts', route: 'Contacts', label: 'All Contacts', icon: Database, featureKey: 'allContacts' },
+        { key: 'Leads', route: 'Leads', label: 'Leads', icon: Star, featureKey: 'leadTracking' },
+        { key: 'Schedule', route: 'Schedule', label: 'Schedule & Hung Up', icon: Calendar, featureKey: 'appointments' },
+        { key: 'Upload', route: 'Tools', subTab: 'upload', label: 'Data Import', icon: UploadCloud, featureKey: 'dataImport' },
+        { key: 'Reports', route: 'Tools', subTab: 'reports', label: 'Reports', icon: BarChart2, featureKey: 'reports' },
+        { key: 'Users', route: 'Tools', subTab: 'users', label: 'Team Users', icon: Users, featureKey: 'userManagement' },
+        { key: 'Logs', route: 'Tools', subTab: 'logs', label: 'Agent Logs', icon: Activity, featureKey: 'agentLogs' },
         { key: 'Profile', route: 'Profile', label: 'My Profile & Stats', icon: UserCircle },
       ]
     : [
         { key: 'Dashboard', route: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { key: 'Workflow', route: 'Workflow', label: 'Workflow Queue', icon: PhoneCall },
-        { key: 'Leads', route: 'Leads', label: 'My Leads', icon: Star },
-        { key: 'Schedule', route: 'Schedule', label: 'Schedule', icon: Calendar },
-        { key: 'Contacts', route: 'Contacts', label: 'Search Contacts', icon: Database },
+        { key: 'Workflow', route: 'Workflow', label: 'Workflow Queue', icon: PhoneCall, featureKey: 'agentWorkflow' },
+        { key: 'Leads', route: 'Leads', label: 'My Leads', icon: Star, featureKey: 'leadTracking' },
+        { key: 'Schedule', route: 'Schedule', label: 'Schedule', icon: Calendar, featureKey: 'appointments' },
+        { key: 'Contacts', route: 'Contacts', label: 'Search Contacts', icon: Database, featureKey: 'allContacts' },
         { key: 'Profile', route: 'Profile', label: 'My Profile & Stats', icon: UserCircle },
-      ];
+      ]
+  ).filter((item) => !item.featureKey || hasFeature(item.featureKey));
 
   const bottomPadding = Math.max(insets.bottom, 10);
 
@@ -661,6 +672,7 @@ const StaffShell = () => {
       />
 
       <DueTaskModal />
+      <WhatsAppTemplatePickerModal />
     </SafeAreaView>
   );
 };

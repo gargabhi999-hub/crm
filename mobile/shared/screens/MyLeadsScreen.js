@@ -27,6 +27,7 @@ import {
   getContactPhone,
   formatCurrency,
   formatDateTime,
+  getISTYmd,
   openDialer,
   openWhatsApp,
 } from '../components/UI';
@@ -99,7 +100,7 @@ const SOURCE_OPTIONS = [
 ];
 
 function fmtDateYmd(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return getISTYmd(d);
 }
 
 const MyLeadsScreen = () => {
@@ -429,7 +430,7 @@ const MyLeadsScreen = () => {
     if (!callActionLead) return;
     const cid = callActionLead.contactId || callActionLead._id || callActionLead.id;
     try {
-      const res = await api.post(`/leads/${cid}/clone-and-dispose`, data);
+      const res = await api.post(`/leads/${cid}/clone-and-dispose`, { ...data, callSource: 'leads' });
       if (res.data?.success) {
         setCallActionLead(null);
         await fetchLeads(true, pageRef.current);
@@ -886,7 +887,10 @@ const MyLeadsScreen = () => {
                     )}
                     {!!phone && (
                       <>
-                        <TouchableOpacity onPress={() => openWhatsApp(phone)} style={styles.miniBtn}>
+                        <TouchableOpacity
+                          onPress={() => openWhatsApp(phone, { name, amount: effAmount, fields })}
+                          style={styles.miniBtn}
+                        >
                           <MessageCircle size={15} color="#16a34a" />
                         </TouchableOpacity>
                         <TouchableOpacity

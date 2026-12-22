@@ -17,6 +17,8 @@ import Layout from './components/Layout';
 import AppointmentNotifier from './components/AppointmentNotifier';
 import DueTaskModal from './components/DueTaskModal';
 import AgentLogs from './pages/AgentLogs';
+import WhatsappTemplates from './pages/WhatsappTemplates';
+import WhatsAppTemplateModal from './components/WhatsAppTemplateModal';
 import ErrorBoundary from './components/ErrorBoundary';
 
 // Protect routes based on authentication
@@ -70,6 +72,7 @@ function App() {
               <Route path="/appointments" element={<MyAppointments />} />
               <Route path="/callbacks" element={<MyCallbacks />} />
               <Route path="/hungup" element={<HungUp />} />
+              <Route path="/whatsapp-templates" element={<WhatsappTemplates />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/agent-logs" element={<AgentLogs />} />
             </Route>
@@ -77,6 +80,7 @@ function App() {
         </Routes>
         <AppointmentNotifier />
         <DueTaskModal />
+        <WhatsAppTemplateModal />
       </Router>
     </ErrorBoundary>
   );

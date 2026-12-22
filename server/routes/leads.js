@@ -1,10 +1,13 @@
 const router = require('express').Router();
 const { prisma } = require('../shared/db');
 const { authorize, verify } = require('../shared/authMiddleware');
-const { consolidateCallbacks } = require('../shared/callbackUtils');
+const { consolidateCallbacks, cleanupAllCallbacks } = require('../shared/callbackUtils');
 const { broadcast } = require('../shared/notificationClient');
 const { triggerConversionEmail } = require('../shared/triggerConversionEmail');
 const { resolveUserNamesForRecords } = require('../shared/userResolver');
+const { formatRemarkTimestampIST, getISTDateRangeBounds } = require('../shared/timeUtils');
+const { recordCallLog } = require('../shared/callLogHelper');
+const { resolveAdminFeatureConfigByAdminId, resolveUserFeatureConfig } = require('../shared/adminConfig');
 const axios = require('axios');
 
 const { getCache, setCache, invalidateCrmCaches } = require('../shared/redis');
@@ -125,16 +128,16 @@ router.get('/my-leads', verify, authorize(['superadmin', 'agent', 'tl', 'admin']
       whereQuery.leadAmount = { lte: parsedMax };
     }
 
-    // High performance date filtering capturing conversionDate and createdAt fallback
+    // High performance date filtering capturing conversionDate and createdAt fallback (IST Asia/Kolkata)
     let dateRange = null;
-    if (convertedFrom && convertedTo) {
-      const cStart = new Date(convertedFrom);
-      const cEnd = new Date(new Date(convertedTo).setHours(23, 59, 59, 999));
-      dateRange = { gte: cStart, lte: cEnd };
-    } else if (convertedFrom) {
-      dateRange = { gte: new Date(convertedFrom) };
-    } else if (convertedTo) {
-      dateRange = { lte: new Date(new Date(convertedTo).setHours(23, 59, 59, 999)) };
+    if (convertedFrom || convertedTo) {
+      const { start: cStart, end: cEnd } = getISTDateRangeBounds(convertedFrom, convertedTo);
+      if (cStart || cEnd) {
+        dateRange = {
+          ...(cStart ? { gte: cStart } : {}),
+          ...(cEnd ? { lte: cEnd } : {}),
+        };
+      }
     }
 
     if (dateRange) {
@@ -394,7 +397,7 @@ router.get('/my-leads', verify, authorize(['superadmin', 'agent', 'tl', 'admin']
 router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
   try {
     const { agentId, convertedFrom, convertedTo, minAmount, maxAmount, status, source, refresh } = req.query;
-    const cacheKey = `stats_${req.user.id}_${req.user.role}_${agentId || 'all'}_${convertedFrom || ''}_${convertedTo || ''}_${minAmount || ''}_${maxAmount || ''}_${status || ''}_${source || ''}`;
+    const cacheKey = `stats_v2_${req.user.id}_${req.user.role}_${agentId || 'all'}_${convertedFrom || ''}_${convertedTo || ''}_${minAmount || ''}_${maxAmount || ''}_${status || ''}_${source || ''}`;
     if (refresh !== 'true') {
       const cached = await getCachedStats(cacheKey);
       if (cached) {
@@ -414,8 +417,21 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
         whereQuery.assignedTo = { in: agentIds };
       }
     } else if (req.user.role === 'admin') {
-      whereQuery.adminId = req.user._id || req.user.id;
-      if (agentId) whereQuery.assignedTo = agentId;
+      const adminUid = req.user._id || req.user.id;
+      const orgUsers = await prisma.user.findMany({
+        where: { OR: [{ id: adminUid }, { adminId: adminUid }] },
+        select: { id: true }
+      });
+      const orgUserIds = orgUsers.map(u => u.id);
+      if (agentId) {
+        whereQuery.assignedTo = orgUserIds.includes(agentId) ? agentId : '__none__';
+      } else if (orgUserIds.length > 0) {
+        whereQuery.AND = [
+          { OR: [{ adminId: adminUid }, { assignedTo: { in: orgUserIds } }] }
+        ];
+      } else {
+        whereQuery.adminId = adminUid;
+      }
     } else if (req.user.role === 'superadmin') {
       if (agentId) whereQuery.assignedTo = agentId;
     }
@@ -436,14 +452,14 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
     }
 
     let dateRange = null;
-    if (convertedFrom && convertedTo) {
-      const cStart = new Date(convertedFrom);
-      const cEnd = new Date(new Date(convertedTo).setHours(23, 59, 59, 999));
-      dateRange = { gte: cStart, lte: cEnd };
-    } else if (convertedFrom) {
-      dateRange = { gte: new Date(convertedFrom) };
-    } else if (convertedTo) {
-      dateRange = { lte: new Date(new Date(convertedTo).setHours(23, 59, 59, 999)) };
+    if (convertedFrom || convertedTo) {
+      const { start: cStart, end: cEnd } = getISTDateRangeBounds(convertedFrom, convertedTo);
+      if (cStart || cEnd) {
+        dateRange = {
+          ...(cStart ? { gte: cStart } : {}),
+          ...(cEnd ? { lte: cEnd } : {}),
+        };
+      }
     }
 
     const baseWhere = {
@@ -470,33 +486,70 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
       ];
     }
 
-    const [allLeadsCount, convertedAgg, allAgg] = await Promise.all([
-      prisma.contact.count({ where: baseWhere }),
-      prisma.contact.aggregate({
-        where: { ...baseWhere, status: 'Converted' },
-        _sum: { leadAmount: true, charityAmount: true },
-        _count: { id: true }
-      }),
-      prisma.contact.aggregate({
-        where: baseWhere,
-        _sum: { leadAmount: true, charityAmount: true }
-      })
-    ]);
+    const matchingContacts = await prisma.contact.findMany({
+      where: baseWhere,
+      select: { id: true, status: true, leadAmount: true, charityAmount: true }
+    });
+    const contactIds = matchingContacts.map(c => c.id);
+    const overrideLeads = contactIds.length > 0
+      ? await prisma.lead.findMany({
+          where: { contactId: { in: contactIds } },
+          orderBy: [{ lastModified: 'desc' }, { createdAt: 'desc' }],
+          select: { contactId: true, status: true, leadAmount: true, charityAmount: true }
+        })
+      : [];
+    const overrideMap = new Map();
+    for (const ol of overrideLeads) {
+      if (ol.contactId && !overrideMap.has(ol.contactId)) {
+        overrideMap.set(ol.contactId, ol);
+      }
+    }
 
-    const totalLeadsCount = convertedAgg._count?.id || 0;
-    const totalAmount = (convertedAgg._sum?.leadAmount || 0) + (convertedAgg._sum?.charityAmount || 0);
-    const allLeadsAmount = (allAgg._sum?.leadAmount || 0) + (allAgg._sum?.charityAmount || 0);
+    let allLeadsCount = matchingContacts.length;
+    let totalLeadsCount = 0;
+    let totalAmount = 0;
+    let allLeadsAmount = 0;
+    let convertedLeads = 0;
+    let notInterestedLeads = 0;
+    let dncLeads = 0;
+    let callbackLeads = 0;
+    let otherLeads = 0;
+
+    for (const c of matchingContacts) {
+      const ov = overrideMap.get(c.id);
+      const effStatus = ov?.status || c.status || '';
+      const effAmount = (c.charityAmount ?? ov?.charityAmount ?? ov?.leadAmount ?? c.leadAmount ?? 0) || 0;
+      allLeadsAmount += effAmount;
+      if (effStatus === 'Converted') {
+        totalLeadsCount += 1;
+        convertedLeads += 1;
+        totalAmount += effAmount;
+      } else if (effStatus === 'Not Interested') {
+        notInterestedLeads += 1;
+      } else if (['DNC/DND', 'DNC', 'DND', 'Do Not Call'].includes(effStatus)) {
+        dncLeads += 1;
+      } else if (effStatus === 'Call Back' || effStatus === 'CallBack') {
+        callbackLeads += 1;
+      } else {
+        otherLeads += 1;
+      }
+    }
 
     const result = {
       totalLeads: totalLeadsCount,
-      totalAmount: totalAmount,
+      totalAmount,
       allLeads: allLeadsCount,
-      allLeadsAmount: allLeadsAmount,
-      allLeadsCount: allLeadsCount,
+      allLeadsAmount,
+      allLeadsCount,
       lead: totalLeadsCount,
       allLead: allLeadsCount,
       allLeadAmount: allLeadsAmount,
-      totalLeadValue: totalAmount
+      totalLeadValue: totalAmount,
+      convertedLeads,
+      notInterestedLeads,
+      dncLeads,
+      callbackLeads,
+      otherLeads
     };
 
     await setCachedStats(cacheKey, result);
@@ -571,10 +624,18 @@ router.get('/appointments', verify, authorize(['superadmin', 'agent', 'tl', 'adm
       userMap[k] = userMapRaw[k].name;
     });
 
+    const mappedAppointments = appointments.map(a => ({
+      ...a,
+      _id: a.id,
+      status: a.status || 'Scheduled',
+      disposition: a.status && String(a.status).startsWith('Completed') ? 'Completed' : 'Appointment',
+    }));
+
     const mappedContactAppts = contactAppts.map(c => ({
       _id: c.id, contactId: c.id, fields: c.fields, batchId: c.batchId,
       assignedTo: c.assignedTo, agentName: c.assignedTo ? userMap[c.assignedTo] || 'Unassigned' : 'Unassigned',
       appointmentDt: c.appointmentDt, remarks: c.remarks || 'Scheduled',
+      status: c.appointmentStatus || 'Scheduled',
       createdAt: c.createdAt || c.disposedAt || new Date(),
       lastModified: c.lastModified || c.disposedAt || c.updatedAt || c.createdAt || new Date()
     }));
@@ -585,7 +646,7 @@ router.get('/appointments', verify, authorize(['superadmin', 'agent', 'tl', 'adm
     };
 
     const mergedMap = new Map();
-    [...appointments.map(a => ({ ...a, _id: a.id })), ...mappedContactAppts].forEach(app => {
+    [...mappedAppointments, ...mappedContactAppts].forEach(app => {
       const cid = app.contactId ? app.contactId : app._id;
       if (!mergedMap.has(cid) || getApptRecordTime(app) > getApptRecordTime(mergedMap.get(cid))) {
         mergedMap.set(cid, app);
@@ -818,6 +879,100 @@ router.delete('/callbacks/:id', verify, authorize(['superadmin', 'agent', 'tl', 
   } catch (err) { res.status(500).json({ error: 'Server error' }); }
 });
 
+router.put('/callbacks/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
+  try {
+    const id = req.params.id;
+    const scopeWhere = await buildTenantAccessWhere(req.user);
+    const { callBackDt, remarks } = req.body;
+
+    const existingCb = await prisma.callback.findFirst({
+      where: {
+        OR: [{ id }, { contactId: id }],
+        ...scopeWhere,
+      },
+    });
+    const targetContactId = existingCb?.contactId || id;
+    const contact = await prisma.contact.findFirst({
+      where: { id: targetContactId, ...scopeWhere },
+    });
+
+    if (!existingCb && !contact) {
+      return res.status(404).json({ error: 'Callback record not found in your organization.' });
+    }
+
+    const nextDt = callBackDt ? new Date(callBackDt) : (existingCb?.callBackDt || contact?.callBackDt || new Date());
+    const dateStr = formatRemarkTimestampIST(new Date());
+    const updaterName = req.user.name || req.user.username || 'Agent';
+    const baseRemarks = contact?.remarks || existingCb?.remarks || '';
+    const updatedRemarks = remarks
+      ? (baseRemarks ? `${baseRemarks} | [Call Back by ${updaterName} on ${dateStr}]: ${remarks}` : `[Call Back by ${updaterName} on ${dateStr}]: ${remarks}`)
+      : baseRemarks;
+
+    if (existingCb) {
+      await prisma.callback.update({
+        where: { id: existingCb.id },
+        data: {
+          callBackDt: nextDt,
+          remarks: updatedRemarks,
+          lastModified: new Date(),
+        },
+      });
+    } else if (contact) {
+      await prisma.callback.create({
+        data: {
+          contactId: contact.id,
+          fields: contact.fields || {},
+          batchId: contact.batchId,
+          assignedTo: contact.assignedTo || req.user._id || req.user.id,
+          agentName: contact.agentName || req.user.name,
+          adminId: contact.adminId,
+          callBackDt: nextDt,
+          remarks: updatedRemarks,
+          status: 'Call Back',
+          source: 'workflow',
+          lastModified: new Date(),
+        },
+      });
+    }
+
+    if (contact) {
+      await prisma.contact.update({
+        where: { id: contact.id },
+        data: {
+          callBackDt: nextDt,
+          remarks: updatedRemarks,
+          cbReminderSent: false,
+          lateNotified: false,
+          lastCallAttempt: new Date(),
+          callAttempts: (contact.callAttempts || 0) + 1,
+          disposedBy: req.user._id || req.user.id,
+          disposedAt: new Date(),
+          lastModified: new Date(),
+        },
+      });
+    }
+
+    const callerId = req.user._id || req.user.id;
+    await recordCallLog({
+      contactId: targetContactId,
+      agentId: req.user.role === 'agent' ? callerId : (contact?.assignedTo || existingCb?.assignedTo || callerId),
+      adminId: contact?.adminId || existingCb?.adminId || req.user.adminId || (req.user.role === 'admin' ? callerId : null),
+      source: 'callbacks',
+      disposition: 'CallBack',
+      status: 'Call Back',
+      remarks,
+    });
+
+    await invalidateStatsCache();
+    broadcast('contacts_updated');
+    broadcast('dashboard_update');
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Update callback error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 router.post('/callbacks/bulk-delete', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
   try {
     const { ids } = req.body;
@@ -930,7 +1085,7 @@ router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
 
       const fields = leadObj.fields || {};
       const phoneNum = fields.Phone || fields.phone || fields.Mobile;
-      if (phoneNum) await consolidateCallbacks(phoneNum);
+      if (phoneNum) await consolidateCallbacks(phoneNum, leadObj.adminId || null);
 
       invalidateStatsCache();
       broadcast('lead_updated', {
@@ -954,7 +1109,11 @@ router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
         return res.status(400).json({ error: 'Cannot change status of a successfully converted lead' });
       }
       
-      const contactUpdate = {};
+      const contactUpdate = {
+        disposedAt: new Date(),
+        disposedBy: req.user._id || req.user.id,
+        lastCallAttempt: new Date(),
+      };
       if (req.body.status) contactUpdate.status = req.body.status;
       if (req.body.leadAmount) contactUpdate.leadAmount = parseFloat(req.body.leadAmount);
       if (req.body.remarks !== undefined) contactUpdate.remarks = req.body.remarks;
@@ -965,11 +1124,23 @@ router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
       if (req.body.charityAmount !== undefined) contactUpdate.charityAmount = parseFloat(req.body.charityAmount) || 0;
       if (req.body.isCharityConfirmed !== undefined) contactUpdate.isCharityConfirmed = Boolean(req.body.isCharityConfirmed);
       if (req.body.status === 'Converted') contactUpdate.conversionDate = new Date();
+      if (req.body.status && req.body.status !== 'Call Back' && req.body.status !== 'CallBack') {
+        contactUpdate.callBackDt = null;
+        contactUpdate.cbReminderSent = false;
+        contactUpdate.lateNotified = false;
+      }
 
       await Promise.all([
         prisma.lead.update({ where: { id: leadId }, data: updateData }),
         prisma.contact.update({ where: { id: lead.contactId }, data: contactUpdate })
       ]);
+
+      if (req.body.status && req.body.status !== 'Call Back' && req.body.status !== 'CallBack') {
+        await prisma.callback.deleteMany({ where: { contactId: lead.contactId } });
+        const f = lead.fields || {};
+        const phoneNum = f.Phone || f.phone || f.Mobile;
+        if (phoneNum) await cleanupAllCallbacks(phoneNum, lead.adminId || null, { excludeContactId: lead.contactId });
+      }
       
       if (req.body.status === 'Converted' && lead.status !== 'Converted') {
         triggerConversionEmail(lead.contactId, req.body.receiptImage).then(emailResult => {
@@ -984,6 +1155,18 @@ router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
                 success: false,
                 reason: err.message
             });
+        });
+      }
+      if (req.body.recordCall === true || req.body.callSource) {
+        const callerId = req.user._id || req.user.id;
+        await recordCallLog({
+          contactId: lead.contactId || leadId,
+          agentId: req.user.role === 'agent' ? callerId : (lead.assignedTo || callerId),
+          adminId: lead.adminId || req.user.adminId || (req.user.role === 'admin' ? callerId : null),
+          source: req.body.callSource || 'leads',
+          disposition: 'Lead',
+          status: updateData.status || lead.status,
+          remarks: req.body.remarks,
         });
       }
       invalidateStatsCache();
@@ -1003,7 +1186,11 @@ router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
         return res.status(400).json({ error: 'Cannot change status of a successfully converted lead' });
       }
 
-      const contactUpdate = {};
+      const contactUpdate = {
+        disposedAt: new Date(),
+        disposedBy: req.user._id || req.user.id,
+        lastCallAttempt: new Date(),
+      };
       if (req.body.status) contactUpdate.status = req.body.status;
       if (req.body.leadAmount) contactUpdate.leadAmount = parseFloat(req.body.leadAmount);
       if (req.body.remarks !== undefined) contactUpdate.remarks = req.body.remarks;
@@ -1014,9 +1201,21 @@ router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
       if (req.body.charityAmount !== undefined) contactUpdate.charityAmount = parseFloat(req.body.charityAmount) || 0;
       if (req.body.isCharityConfirmed !== undefined) contactUpdate.isCharityConfirmed = Boolean(req.body.isCharityConfirmed);
       if (req.body.status === 'Converted') contactUpdate.conversionDate = new Date();
+      if (req.body.status && req.body.status !== 'Call Back' && req.body.status !== 'CallBack') {
+        contactUpdate.callBackDt = null;
+        contactUpdate.cbReminderSent = false;
+        contactUpdate.lateNotified = false;
+      }
 
       await prisma.contact.update({ where: { id: leadId }, data: contactUpdate });
       await prisma.lead.updateMany({ where: { contactId: leadId }, data: updateData });
+
+      if (req.body.status && req.body.status !== 'Call Back' && req.body.status !== 'CallBack') {
+        await prisma.callback.deleteMany({ where: { contactId: leadId } });
+        const f = contact?.fields || {};
+        const phoneNum = f.Phone || f.phone || f.Mobile;
+        if (phoneNum) await cleanupAllCallbacks(phoneNum, contact?.adminId || null, { excludeContactId: leadId });
+      }
 
       if (req.body.status === 'Converted' && (!contact || contact.status !== 'Converted')) {
         triggerConversionEmail(leadId, req.body.receiptImage).then(emailResult => {
@@ -1031,6 +1230,18 @@ router.put('/:id', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), as
                 success: false,
                 reason: err.message
             });
+        });
+      }
+      if (req.body.recordCall === true || req.body.callSource) {
+        const callerId = req.user._id || req.user.id;
+        await recordCallLog({
+          contactId: leadId,
+          agentId: req.user.role === 'agent' ? callerId : (contact?.assignedTo || callerId),
+          adminId: contact?.adminId || req.user.adminId || (req.user.role === 'admin' ? callerId : null),
+          source: req.body.callSource || 'leads',
+          disposition: contact?.disposition || 'Lead',
+          status: updateData.status || contact?.status,
+          remarks: req.body.remarks,
         });
       }
       invalidateStatsCache();
@@ -1329,9 +1540,7 @@ router.post('/:id/clone-and-dispose', verify, authorize(['superadmin', 'agent', 
     if (action === 'Followup') { disposition = 'CallBack'; finalStatus = 'Call Back'; } 
     else if (action === 'Not Interested') { disposition = 'Lead'; finalStatus = 'Not Interested'; }
 
-    const dateStr = new Date().toLocaleString('en-US', {
-      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: true
-    });
+    const dateStr = formatRemarkTimestampIST(new Date());
     const updaterName = req.user.name || req.user.username || 'Agent';
     const actionLabel = finalStatus || disposition;
     const formattedRemarks = `[${actionLabel} by ${updaterName} on ${dateStr}]: ${remarks || ''}`;
@@ -1357,13 +1566,38 @@ router.post('/:id/clone-and-dispose', verify, authorize(['superadmin', 'agent', 
     const newContact = await prisma.contact.create({ data: newContactData });
     const newContactId = newContact.id;
 
+    const callerId = req.user._id || req.user.id;
+    await recordCallLog({
+      contactId: newContactId,
+      agentId: req.user.role === 'agent' ? callerId : (contact.assignedTo || callerId),
+      adminId: contact.adminId || req.user.adminId || (req.user.role === 'admin' ? callerId : null),
+      source: req.body.callSource || 'leads',
+      disposition,
+      status: finalStatus,
+      remarks,
+    });
+
     // Mark previous contact as historical conversation so it does not duplicate in active My Leads view,
     // while remaining fully visible in /leads/history/:phone
     if (contact && contact.id) {
       await prisma.contact.update({
         where: { id: contact.id },
-        data: { disposition: 'Lead_History' }
+        data: {
+          disposition: 'Lead_History',
+          ...(finalStatus !== 'Call Back' && finalStatus !== 'CallBack' ? { callBackDt: null, cbReminderSent: false } : {})
+        }
       }).catch(e => console.warn('Could not update previous contact disposition:', e.message));
+    }
+
+    if (finalStatus !== 'Call Back' && finalStatus !== 'CallBack') {
+      const f = newContact.fields || {};
+      const phoneNum = f.Phone || f.phone || f.Mobile;
+      if (contact?.id) {
+        await prisma.callback.deleteMany({ where: { contactId: contact.id } });
+      }
+      if (phoneNum) {
+        await cleanupAllCallbacks(phoneNum, newContact.adminId || null, { excludeContactId: newContactId });
+      }
     }
 
     if (disposition === 'Lead') {
@@ -1406,7 +1640,7 @@ router.post('/:id/clone-and-dispose', verify, authorize(['superadmin', 'agent', 
       });
       const fields = newContact.fields || {};
       const phoneNum = fields.Phone || fields.phone || fields.Mobile;
-      if (phoneNum) await consolidateCallbacks(phoneNum);
+      if (phoneNum) await consolidateCallbacks(phoneNum, newContact.adminId || null);
     }
 
     const contactPhone = contact.fields?.Phone || contact.fields?.phone || contact.fields?.Mobile;
@@ -1643,8 +1877,8 @@ router.post('/create', verify, authorize(['superadmin', 'admin', 'tl', 'agent'])
         }
       });
       
-      const { consolidateCallbacks } = require('../shared/callbackUtils');
-      if (phone) await consolidateCallbacks(phone);
+      const { consolidateCallbacks: consolidateCb } = require('../shared/callbackUtils');
+      if (phone) await consolidateCb(phone, adminId || null);
     }
 
     // Trigger Conversion Email if Converted

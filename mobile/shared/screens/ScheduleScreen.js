@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,12 +8,13 @@ import {
   RefreshControl,
   Alert,
   Platform,
+  AppState,
   StyleSheet,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
-import api from '../services/api';
 import { COLORS } from '../theme';
+import api from '../services/api';
 import {
   GlassCard,
   Badge,
@@ -23,19 +24,26 @@ import {
   getContactPhone,
   formatDateTime,
   openDialer,
+  openWhatsApp,
 } from '../components/UI';
-import { Calendar, Clock, PhoneOff, Search, PhoneCall, Trash2, RotateCw } from 'lucide-react-native';
+import CallDispositionModal from '../components/CallDispositionModal';
+import { Calendar, Clock, PhoneOff, Search, PhoneCall, Trash2, RotateCw, Edit3, MessageCircle } from 'lucide-react-native';
 
 const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
   const { user } = useAuth();
   const { socket } = useSocket();
   const isAgent = user?.role === 'agent';
   const isAdmin = ['admin', 'superadmin'].includes(user?.role);
+  const cbPolicy = user?.featureConfig?.behavior?.callbackPolicy || 'default';
+  const apptPolicy = user?.featureConfig?.behavior?.appointmentPolicy || 'default';
 
   const [tab, setTab] = useState('appointments'); // 'appointments' | 'callbacks' | 'hungup'
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [editItem, setEditItem] = useState(null);
+  const [requiredDispose, setRequiredDispose] = useState(false);
+  const pendingDialItemRef = useRef(null);
 
   const fetchTab = useCallback(async () => {
     setLoading(true);
@@ -82,14 +90,53 @@ const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
   useEffect(() => {
     if (!socket) return;
     const h = () => fetchTab();
-    ['contact_disposed', 'contacts_updated', 'appointment_scheduled', 'appointment_cancelled'].forEach((e) =>
+    ['contact_disposed', 'contacts_updated', 'appointment_scheduled', 'appointment_cancelled', 'lead_updated', 'lead_disposed'].forEach((e) =>
       socket.on(e, h)
     );
     return () =>
-      ['contact_disposed', 'contacts_updated', 'appointment_scheduled', 'appointment_cancelled'].forEach((e) =>
+      ['contact_disposed', 'contacts_updated', 'appointment_scheduled', 'appointment_cancelled', 'lead_updated', 'lead_disposed'].forEach((e) =>
         socket.off(e, h)
       );
   }, [socket, fetchTab]);
+
+  const openChangeDisposition = useCallback((item, isRequired = false) => {
+    setRequiredDispose(isRequired);
+    setEditItem(item);
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && pendingDialItemRef.current) {
+        const pending = pendingDialItemRef.current;
+        pendingDialItemRef.current = null;
+        openChangeDisposition(pending.item, pending.required);
+      }
+    });
+    return () => sub.remove();
+  }, [openChangeDisposition]);
+
+  const handleScheduleDial = async (item, phone) => {
+    const isRequiredForTab =
+      isAgent &&
+      ((tab === 'callbacks' && cbPolicy === 'delete_on_call_or_workflow') ||
+        (tab === 'appointments' && apptPolicy === 'delete_on_call_or_workflow'));
+
+    if (tab === 'callbacks' || tab === 'appointments') {
+      pendingDialItemRef.current = { item, required: isRequiredForTab };
+      openChangeDisposition(item, isRequiredForTab);
+    }
+
+    await openDialer(phone);
+    const targetId = item.contactId || item._id || item.id;
+    try {
+      await api.post(`/contacts/${targetId}/schedule-called`, {
+        type: tab === 'appointments' ? 'appointment' : 'callback',
+        skipLog: tab === 'callbacks' || tab === 'appointments',
+      });
+    } catch {
+      // Non-blocking
+    }
+  };
 
   const handleContactNow = async (item) => {
     const targetId = item.contactId || item._id || item.id;
@@ -201,9 +248,27 @@ const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
                 </View>
                 {tab !== 'hungup' ? (
                   <Badge
-                    label={isDue ? 'Due / Past' : 'Upcoming'}
-                    color={isDue ? COLORS.danger : COLORS.primary}
-                    bg={isDue ? COLORS.dangerLight : COLORS.primaryLight}
+                    label={
+                      item.status && String(item.status).startsWith('Completed')
+                        ? item.status
+                        : isDue
+                        ? 'Due / Past'
+                        : 'Upcoming'
+                    }
+                    color={
+                      item.status && String(item.status).startsWith('Completed')
+                        ? COLORS.success
+                        : isDue
+                        ? COLORS.danger
+                        : COLORS.primary
+                    }
+                    bg={
+                      item.status && String(item.status).startsWith('Completed')
+                        ? COLORS.successLight
+                        : isDue
+                        ? COLORS.dangerLight
+                        : COLORS.primaryLight
+                    }
                   />
                 ) : (
                   <Badge label={item.disposition || 'Failed'} color={COLORS.danger} bg={COLORS.dangerLight} />
@@ -214,16 +279,31 @@ const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
 
               <View style={styles.cardActions}>
                 {!!phone && (
-                  <TouchableOpacity onPress={() => openDialer(phone)} style={styles.actionBtn}>
-                    <PhoneCall size={14} color={COLORS.success} />
-                    <Text style={[styles.actionText, { color: COLORS.success }]}>Call</Text>
-                  </TouchableOpacity>
+                  <>
+                    <TouchableOpacity onPress={() => handleScheduleDial(item, phone)} style={styles.actionBtn}>
+                      <PhoneCall size={14} color={COLORS.success} />
+                      <Text style={[styles.actionText, { color: COLORS.success }]}>Call</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => openWhatsApp(phone, { name, fields: item.fields })}
+                      style={styles.actionBtn}
+                    >
+                      <MessageCircle size={14} color="#16a34a" />
+                      <Text style={[styles.actionText, { color: '#16a34a' }]}>WA</Text>
+                    </TouchableOpacity>
+                  </>
                 )}
                 {tab !== 'hungup' && (
-                  <TouchableOpacity onPress={() => handleContactNow(item)} style={[styles.actionBtn, { backgroundColor: COLORS.primaryLight }]}>
-                    <RotateCw size={13} color={COLORS.primary} />
-                    <Text style={[styles.actionText, { color: COLORS.primary }]}>Add to Workflow</Text>
-                  </TouchableOpacity>
+                  <>
+                    <TouchableOpacity onPress={() => handleContactNow(item)} style={[styles.actionBtn, { backgroundColor: COLORS.primaryLight }]}>
+                      <RotateCw size={13} color={COLORS.primary} />
+                      <Text style={[styles.actionText, { color: COLORS.primary }]}>Workflow</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => openChangeDisposition(item)} style={styles.actionBtn}>
+                      <Edit3 size={13} color={COLORS.textPrimary} />
+                      <Text style={[styles.actionText, { color: COLORS.textPrimary }]}>Disposition</Text>
+                    </TouchableOpacity>
+                  </>
                 )}
                 {isAdmin && tab !== 'hungup' && (
                   <TouchableOpacity onPress={() => handleDelete(item)} style={[styles.actionBtn, { backgroundColor: COLORS.dangerLight }]}>
@@ -233,6 +313,25 @@ const ScheduleScreen = ({ onOpenWorkflow, includeHungUp = false }) => {
               </View>
             </GlassCard>
           );
+        }}
+      />
+
+      <CallDispositionModal
+        visible={!!editItem}
+        contact={editItem}
+        required={requiredDispose}
+        callSource={tab === 'appointments' ? 'appointments' : 'callbacks'}
+        onClose={() => {
+          setEditItem(null);
+          setRequiredDispose(false);
+          pendingDialItemRef.current = null;
+        }}
+        onDisposed={() => {
+          setEditItem(null);
+          setRequiredDispose(false);
+          pendingDialItemRef.current = null;
+          fetchTab();
+          Alert.alert('Saved', 'Call disposition updated successfully.');
         }}
       />
     </View>
@@ -286,6 +385,33 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceMuted,
   },
   actionText: { fontSize: 12, fontWeight: '700' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
+  modalSheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '86%', padding: 18 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  modalTitle: { fontSize: 17, fontWeight: '800', color: COLORS.textPrimary },
+  modalSub: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 2 },
+  modalLabel: { fontSize: 11, fontWeight: '800', color: COLORS.textSecondary, marginBottom: 6, marginTop: 6 },
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 10 },
+  chip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+  },
+  chipText: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
+  modalInput: {
+    height: 42,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 13.5,
+    color: COLORS.textPrimary,
+    marginBottom: 10,
+  },
 });
 
 export default ScheduleScreen;

@@ -14,7 +14,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api, { getApiBaseUrl, getAccessToken } from '../services/api';
 import { COLORS } from '../theme';
-import { GlassCard, StatCard, GradientButton, SkeletonStatGrid, SkeletonCardList, formatCurrency } from '../components/UI';
+import { GlassCard, StatCard, GradientButton, SkeletonStatGrid, SkeletonCardList, formatCurrency, getISTYmd } from '../components/UI';
 import { BarChart2, Download, Star, PhoneCall, CheckCircle2 } from 'lucide-react-native';
 
 const REPORT_TYPES = [
@@ -27,13 +27,14 @@ const REPORT_TYPES = [
 ];
 
 function fmtDate(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return getISTYmd(d);
 }
 
 const ReportsScreen = () => {
-  const { user } = useAuth();
+  const { user, hasFeature } = useAuth();
   const { socket } = useSocket();
   const isSuperAdmin = user?.role === 'superadmin';
+  const canDownload = isSuperAdmin || hasFeature('reportsDownload');
 
   const [reportType, setReportType] = useState('all-leads');
   const [companies, setCompanies] = useState([]);
@@ -92,7 +93,7 @@ const ReportsScreen = () => {
       const qs = params.toString() ? `?${params.toString()}` : '';
 
       const pParams = new URLSearchParams(params);
-      pParams.append('type', reportType);
+      pParams.append('reportType', reportType);
 
       const [statsRes, prevRes] = await Promise.all([
         api.get(`/contacts/stats${qs}`),
@@ -131,13 +132,13 @@ const ReportsScreen = () => {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const params = new URLSearchParams({ type: reportType });
+      const params = new URLSearchParams({ reportType, format: 'xlsx' });
       if (selectedAdmin) params.append('adminId', selectedAdmin);
       if (selectedAgent) params.append('agentId', selectedAgent);
       if (fromDate) params.append('fromDate', fromDate);
       if (toDate) params.append('toDate', toDate);
 
-      const downloadUrl = `${getApiBaseUrl()}/reports/export?${params.toString()}`;
+      const downloadUrl = `${getApiBaseUrl()}/reports/download?${params.toString()}`;
       const targetUri = `${FileSystem.cacheDirectory}nexus_${reportType}_${Date.now()}.xlsx`;
       const token = getAccessToken();
 
@@ -243,7 +244,9 @@ const ReportsScreen = () => {
           </>
         )}
 
-        <GradientButton title="Export & Share Excel (.xlsx)" icon={Download} onPress={handleExport} loading={exporting} />
+        {canDownload && (
+          <GradientButton title="Export & Share Excel (.xlsx)" icon={Download} onPress={handleExport} loading={exporting} />
+        )}
       </GlassCard>
 
       {loading && !stats ? (
@@ -256,14 +259,14 @@ const ReportsScreen = () => {
       )}
 
       <GlassCard style={{ gap: 8 }}>
-        <Text style={styles.heading}>Preview ({preview?.rows?.length || 0} rows)</Text>
-        {loading && !preview?.rows?.length ? (
+        <Text style={styles.heading}>Preview ({(preview?.sampleRows || preview?.rows || []).length} rows)</Text>
+        {loading && !(preview?.sampleRows || preview?.rows || []).length ? (
           <SkeletonCardList count={3} compact />
         ) : (
-          (preview?.rows || []).slice(0, 15).map((row, i) => (
+          (preview?.sampleRows || preview?.rows || []).slice(0, 15).map((row, i) => (
             <View key={i} style={styles.previewRow}>
               <Text style={styles.previewMain} numberOfLines={1}>
-                {row.Name || row.name || row['Agent Name'] || row['Donor Name'] || `Row #${i + 1}`}
+                {row['Customer Name'] || row['Full Name As per PAN Card(Mandatory)'] || row['Agent Name'] || row.Name || row.name || `Row #${i + 1}`}
               </Text>
               <Text style={styles.previewMeta} numberOfLines={1}>
                 {Object.entries(row).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' • ')}
@@ -271,7 +274,7 @@ const ReportsScreen = () => {
             </View>
           ))
         )}
-        {(!preview?.rows || preview.rows.length === 0) && (
+        {!(preview?.sampleRows || preview?.rows || []).length && (
           <Text style={styles.emptyMeta}>No records match the selected filters.</Text>
         )}
       </GlassCard>

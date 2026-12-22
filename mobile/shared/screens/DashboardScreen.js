@@ -29,6 +29,7 @@ import {
   Trash2,
   Settings,
   X,
+  XCircle,
 } from 'lucide-react-native';
 
 function formatDateStr(date) {
@@ -305,13 +306,17 @@ const DashboardScreen = ({ onNavigate }) => {
       <View style={styles.grid}>
         <StatCard title="Total Leads" value={stats?.allLead || 0} subtext="All generated" icon={Star} accent="#3b82f6" />
         <StatCard title="Expected Revenue" value={formatCurrency(stats?.allLeadAmount)} subtext="Pipeline value" icon={TrendingUp} accent="#0ea5e9" />
-        <StatCard title="Converted Leads" value={stats?.lead || 0} subtext="Closed deals" icon={Star} accent="#10b981" />
+        <StatCard title="Converted Leads" value={stats?.convertedLeads ?? stats?.lead ?? 0} subtext="Closed deals" icon={Star} accent="#10b981" />
         <StatCard title="Converted Revenue" value={formatCurrency(stats?.totalLeadValue)} subtext="Confirmed value" icon={TrendingUp} accent="#8b5cf6" />
+        <StatCard title="Not Interested Leads" value={stats?.notInterestedLeads || 0} subtext="Declined offers" icon={XCircle} accent="#ef4444" />
+        <StatCard title="DNC Leads" value={stats?.dncLeads || 0} subtext="DNC / DND" icon={XCircle} accent="#64748b" />
+        <StatCard title="Callback Leads" value={stats?.callbackLeads || 0} subtext="Follow-up due" icon={PhoneCall} accent="#06b6d4" />
+        <StatCard title="Other Leads" value={stats?.otherLeads || 0} subtext="Others / pending" icon={Clock} accent="#a855f7" />
       </View>
 
       {/* Secondary Stats */}
       <View style={[styles.grid, { marginTop: 10 }]}>
-        <StatCard title="Callbacks" value={stats?.callback || 0} subtext="Follow-ups" icon={Clock} accent="#0891b2" />
+        <StatCard title="Callbacks" value={stats?.callBack ?? stats?.callback ?? 0} subtext="Follow-ups" icon={Clock} accent="#0891b2" />
         <StatCard title="Hung Up / Failed" value={(stats?.hungUp || 0) + (stats?.invalid || 0)} subtext="Unreachable" icon={PhoneOff} accent="#ef4444" />
       </View>
 
@@ -346,9 +351,9 @@ const DashboardScreen = ({ onNavigate }) => {
             const total = (q.pending || 0) + (q.disposed || 0);
             const pct = Math.max(6, Math.round((total / maxQueue) * 100));
             return (
-              <View key={q.agentId || idx} style={styles.barItem}>
+              <View key={q.agent?._id || q.agentId || idx} style={styles.barItem}>
                 <View style={styles.barHeader}>
-                  <Text style={styles.barLabel}>{q.agentName || 'Agent'}</Text>
+                  <Text style={styles.barLabel}>{q.agent?.name || q.agentName || 'Agent'}</Text>
                   <Text style={styles.barValue}>{q.pending || 0} pending / {q.disposed || 0} done</Text>
                 </View>
                 <View style={styles.barTrack}>
@@ -363,14 +368,24 @@ const DashboardScreen = ({ onNavigate }) => {
       {(role === 'tl' || role === 'admin') && agentCallsData.length > 0 && (
         <GlassCard style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Agent Calls Summary</Text>
-          {agentCallsData.map((a, idx) => (
-            <View key={a.agentId || idx} style={styles.summaryRow}>
-              <Text style={styles.barLabel}>{a.agentName || 'Agent'}</Text>
-              <Text style={styles.barValue}>
-                {a.totalCalls || 0} calls • {a.leads || 0} leads • {formatCurrency(a.leadAmount)}
-              </Text>
-            </View>
-          ))}
+          {agentCallsData.map((a, idx) => {
+            const b = a.breakdown || {};
+            const totalCalls = a.callsCount ?? a.totalCalls ?? 0;
+            const todayCalls = a.todayCalls ?? 0;
+            return (
+              <View key={a.agentId || idx} style={[styles.summaryRow, { flexDirection: 'column', alignItems: 'stretch', gap: 3 }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={styles.barLabel}>{a.name || a.agentName || 'Agent'}</Text>
+                  <Text style={styles.barValue}>
+                    {totalCalls} calls {a.todayCalls !== undefined ? `(${todayCalls} today)` : ''}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                  WF: {b.workflow || 0} • Contacts: {b.contacts || 0} • Leads: {b.leads || 0} • CB: {b.callbacks || 0} • Appt: {b.appointments || 0}
+                </Text>
+              </View>
+            );
+          })}
         </GlassCard>
       )}
 

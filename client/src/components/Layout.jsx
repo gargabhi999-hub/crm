@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import NotificationBell from './NotificationBell';
 import { useAuth } from '../contexts/AuthContext';
+import { useSocket } from '../contexts/SocketContext';
 import {
   Menu,
   LayoutDashboard, PhoneCall, Star, Calendar, MoreHorizontal
@@ -11,24 +12,38 @@ import {
 const Layout = () => {
   const [sidebarOpen, setSidebarOpen]     = useState(false);
   const [isCollapsed, setIsCollapsed]     = useState(true);
-  const { user } = useAuth();
+  const { user, refreshUser, hasFeature } = useAuth();
+  const { socket } = useSocket();
+
+  useEffect(() => {
+    if (!socket || !user) return;
+    const onConfigUpdated = (payload) => {
+      const myAdminId = user.role === 'admin' ? (user._id || user.id) : user.adminId;
+      if (!payload?.adminId || payload.adminId === myAdminId) {
+        refreshUser();
+      }
+    };
+    socket.on('feature_config_updated', onConfigUpdated);
+    return () => socket.off('feature_config_updated', onConfigUpdated);
+  }, [socket, user, refreshUser]);
 
   const role = user?.role || 'agent';
 
   /* Mobile bottom-nav items per role */
-  const mobileNav = role === 'agent'
+  const mobileNav = (role === 'agent'
     ? [
         { path: '/dashboard',    icon: LayoutDashboard, label: 'Home' },
-        { path: '/workflow',     icon: PhoneCall,       label: 'Workflow' },
-        { path: '/leads',        icon: Star,            label: 'Leads' },
-        { path: '/appointments', icon: Calendar,        label: 'Appts' },
+        { path: '/workflow',     icon: PhoneCall,       label: 'Workflow', featureKey: 'agentWorkflow' },
+        { path: '/leads',        icon: Star,            label: 'Leads', featureKey: 'leadTracking' },
+        { path: '/appointments', icon: Calendar,        label: 'Appts', featureKey: 'appointments' },
       ]
     : [
         { path: '/dashboard',    icon: LayoutDashboard, label: 'Home' },
-        { path: '/contacts',     icon: Star,            label: 'Contacts' },
-        { path: '/leads',        icon: Star,            label: 'Leads' },
-        { path: '/reports',      icon: MoreHorizontal,  label: 'More' },
-      ];
+        { path: '/contacts',     icon: Star,            label: 'Contacts', featureKey: 'allContacts' },
+        { path: '/leads',        icon: Star,            label: 'Leads', featureKey: 'leadTracking' },
+        { path: '/reports',      icon: MoreHorizontal,  label: 'More', featureKey: 'reports' },
+      ]
+  ).filter((item) => role === 'superadmin' || !item.featureKey || hasFeature(item.featureKey));
 
   return (
     <div className="layout-root">

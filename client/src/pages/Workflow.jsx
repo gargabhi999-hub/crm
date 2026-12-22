@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import WhatsAppIcon from '../components/WhatsAppIcon';
 import PageHeader from '../components/PageHeader';
+import CallDispositionDrawer from '../components/CallDispositionDrawer';
+import { openWhatsAppWithTemplate } from '../utils/whatsapp';
+import { formatDateOnlyIST, formatDateTimeIST, getISTDateTimeLocalValue, parseISTDateTimeLocalToISO } from '../utils/dateTime';
 
 const DISPS = [
   { key: 'Lead', label: 'Lead', color: '#10b981', badgeClass: 'badge-success' },
@@ -43,6 +46,22 @@ const Workflow = () => {
   const [toasts, setToasts] = useState([]);
   const [customer360, setCustomer360] = useState(null);
   const [loading360, setLoading360] = useState(false);
+  const [requiredCallContact, setRequiredCallContact] = useState(null);
+
+  const cbPolicy = user?.featureConfig?.behavior?.callbackPolicy || 'default';
+  const apptPolicy = user?.featureConfig?.behavior?.appointmentPolicy || 'default';
+  const isRequiredWorkflowCall =
+    user?.role === 'agent' &&
+    (cbPolicy === 'delete_on_call_or_workflow' || apptPolicy === 'delete_on_call_or_workflow');
+
+  const handleWorkflowCallClick = (phone) => {
+    if (isRequiredWorkflowCall && data?.contact) {
+      setRequiredCallContact(data.contact);
+    }
+    if (phone) {
+      window.location.href = `tel:${String(phone).replace(/[^\d+]/g, '')}`;
+    }
+  };
 
   const addToast = (message, type = 'success') => {
     const id = Date.now();
@@ -174,21 +193,21 @@ const Workflow = () => {
     try {
       let payload = { ...dispForm };
 
-      // Convert local date strings to ISO strings
+      // Convert local date strings (IST +05:30) to ISO strings
       if (payload.appointmentDt) {
-        payload.appointmentDt = new Date(payload.appointmentDt).toISOString();
+        payload.appointmentDt = parseISTDateTimeLocalToISO(payload.appointmentDt);
       }
       if (payload.callBackDt) {
-        payload.callBackDt = new Date(payload.callBackDt).toISOString();
+        payload.callBackDt = parseISTDateTimeLocalToISO(payload.callBackDt);
       }
 
-      // Check for existing callback if disposition is CallBack
-      if (payload.disposition === 'CallBack') {
+      // Check for existing callback if disposition is CallBack (skip prompt in delete_on_call_or_workflow mode so a new callback is created cleanly)
+      if (payload.disposition === 'CallBack' && cbPolicy !== 'delete_on_call_or_workflow') {
         const checkRes = await api.get(`/contacts/${data.contact._id}/check-callback`);
         if (checkRes.data.exists) {
           const existing = checkRes.data.callback;
           const choice = window.confirm(
-            `A callback already exists for this contact scheduled for ${new Date(existing.callBackDt).toLocaleString()}.\n\n` +
+            `A callback already exists for this contact scheduled for ${formatDateTimeIST(existing.callBackDt)}.\n\n` +
             `Click OK to EDIT the existing callback with your new date and remarks.\n` +
             `Click CANCEL to CREATE A NEW separate callback record.`
           );
@@ -239,8 +258,8 @@ const Workflow = () => {
           }
 
           // Format dates for retry
-          if (retryPayload.appointmentDt) retryPayload.appointmentDt = new Date(retryPayload.appointmentDt).toISOString();
-          if (retryPayload.callBackDt) retryPayload.callBackDt = new Date(retryPayload.callBackDt).toISOString();
+          if (retryPayload.appointmentDt) retryPayload.appointmentDt = parseISTDateTimeLocalToISO(retryPayload.appointmentDt);
+          if (retryPayload.callBackDt) retryPayload.callBackDt = parseISTDateTimeLocalToISO(retryPayload.callBackDt);
 
           try {
             await api.post(`/contacts/${data.contact._id}/dispose`, retryPayload);
@@ -373,7 +392,7 @@ const Workflow = () => {
                 <div key={c._id} style={{ padding: 12, background: 'var(--bg-surface-2)', borderRadius: 'var(--r-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>{c.fields?.Name || 'Unknown'}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{new Date(c.appointmentDt).toLocaleString()}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{formatDateTimeIST(c.appointmentDt)}</div>
                   </div>
                   <button className="btn btn-primary btn-icon" onClick={() => handleRequeue(c._id)} disabled={requeuing === c._id} style={{ width: 28, height: 28 }}>
                     <ArrowRight size={14} />
@@ -392,7 +411,7 @@ const Workflow = () => {
                 <div key={c._id} style={{ padding: 12, background: 'var(--bg-surface-2)', borderRadius: 'var(--r-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>{c.fields?.Name || 'Unknown'}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{new Date(c.callBackDt).toLocaleString()}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{formatDateTimeIST(c.callBackDt)}</div>
                   </div>
                   <button className="btn btn-primary btn-icon" onClick={() => handleRequeue(c._id)} disabled={requeuing === c._id} style={{ width: 28, height: 28 }}>
                     <ArrowRight size={14} />
@@ -451,12 +470,22 @@ const Workflow = () => {
                     </div>
                     {isPhone && v && (
                       <div style={{ display: 'flex', gap: 6, marginLeft: 10, flexShrink: 0 }}>
-                        <a href={`https://wa.me/${String(v).replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" style={{ width: 34, height: 34, borderRadius: 10, background: '#25D366', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'var(--shadow-sm)' }} title="Message on WhatsApp">
+                        <button
+                          type="button"
+                          onClick={() => openWhatsAppWithTemplate({ phone: v, name: fields.Name || fields.name, fields })}
+                          style={{ width: 34, height: 34, borderRadius: 10, background: '#25D366', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'var(--shadow-sm)' }}
+                          title="Message on WhatsApp"
+                        >
                           <WhatsAppIcon size={16} fill="currentColor" />
-                        </a>
-                        <a href={`tel:${v}`} style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'var(--shadow-sm)' }} title="Call Customer">
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWorkflowCallClick(v)}
+                          style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--primary)', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'var(--shadow-sm)' }}
+                          title="Call Customer"
+                        >
                           <Phone size={16} fill="currentColor" />
-                        </a>
+                        </button>
                       </div>
                     )}
                   </div>
@@ -553,7 +582,7 @@ const Workflow = () => {
                             By {lead.agentName}
                           </span>
                           <span style={{ display: 'block', fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                            on {new Date(lead.createdAt).toLocaleDateString()}
+                            on {formatDateOnlyIST(lead.createdAt)}
                           </span>
                         </div>
                       ))}
@@ -627,7 +656,7 @@ const Workflow = () => {
                             )}
                             {entry.date && (
                               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                                on {new Date(entry.date).toLocaleString()}
+                                on {formatDateTimeIST(entry.date)}
                               </span>
                             )}
                           </div>
@@ -674,7 +703,7 @@ const Workflow = () => {
 
           {contact.lastCallAttempt && (
             <div style={{ marginTop: 'auto', paddingTop: 20, fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <AlertCircle size={14} /> Last attempt was on {new Date(contact.lastCallAttempt).toLocaleString()}
+              <AlertCircle size={14} /> Last attempt was on {formatDateTimeIST(contact.lastCallAttempt)}
             </div>
           )}
         </div>
@@ -720,7 +749,7 @@ const Workflow = () => {
                 {dispForm.status === 'Call Back' && (
                   <div className="input-group">
                     <label htmlFor="leadCallBackDt">Callback Schedule</label>
-                    <input id="leadCallBackDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm(p => ({ ...p, callBackDt: e.target.value }))} required />
+                    <input id="leadCallBackDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm(p => ({ ...p, callBackDt: e.target.value }))} required />
                   </div>
                 )}
               </div>
@@ -729,14 +758,14 @@ const Workflow = () => {
             {dispForm.disposition === 'Appointment' && (
               <div className="input-group animate-slide-up">
                 <label htmlFor="appointmentDt">Appointment Date & Time</label>
-                <input id="appointmentDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm(p => ({ ...p, appointmentDt: e.target.value }))} required />
+                <input id="appointmentDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm(p => ({ ...p, appointmentDt: e.target.value }))} required />
               </div>
             )}
 
             {dispForm.disposition === 'CallBack' && (
               <div className="input-group animate-slide-up">
                 <label htmlFor="callBackDt">Callback Date & Time</label>
-                <input id="callBackDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm(p => ({ ...p, callBackDt: e.target.value }))} required />
+                <input id="callBackDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm(p => ({ ...p, callBackDt: e.target.value }))} required />
               </div>
             )}
 
@@ -766,6 +795,30 @@ const Workflow = () => {
           </div>
         ))}
       </div>
+
+      {/* Required Call Disposition Drawer for delete_on_call_or_workflow companies */}
+      <CallDispositionDrawer
+        isOpen={!!requiredCallContact}
+        contact={requiredCallContact}
+        required={true}
+        callSource={
+          data?.type === 'callback_due'
+            ? 'callbacks'
+            : data?.type === 'appointment'
+            ? 'appointments'
+            : 'workflow'
+        }
+        onClose={() => {}}
+        onDisposed={() => {
+          setRequiredCallContact(null);
+          setDispForm({ disposition: '', remarks: '', appointmentDt: '', leadAmount: '', callBackDt: '', status: '', statusDetails: '', transactionId: '' });
+          if (location.search) {
+            navigate('/workflow', { replace: true });
+          } else {
+            fetchNext();
+          }
+        }}
+      />
 
       <style>{`
         .workflow-header { display: flex; align-items: center; gap: 30px; }

@@ -51,7 +51,7 @@ export const AuthProvider = ({ children }) => {
 
   const initSession = useCallback(async () => {
     try {
-      const res = await api.post('/agent-logs/session-init');
+      const res = await api.post('/agent-logs/session-init', { platform: 'website' });
       const session = res.data;
       if (session.activeBreakType && session.activeBreakStart) {
         setActiveBreak({
@@ -275,9 +275,33 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await api.get('/auth/me');
+      if (res.data?.user) {
+        setUser(res.data.user);
+        return res.data.user;
+      }
+    } catch {
+      // Ignore refresh failure
+    }
+    return null;
+  }, []);
+
   const updateUser = (updates) => {
     setUser((prev) => (prev ? { ...prev, ...updates } : prev));
   };
+
+  const hasFeature = useCallback(
+    (moduleKey) => {
+      if (!user) return false;
+      if (user.role === 'superadmin') return true;
+      const modules = user.featureConfig?.modules;
+      if (!modules || modules[moduleKey] === undefined) return true;
+      return Boolean(modules[moduleKey]);
+    },
+    [user]
+  );
 
   const value = {
     user,
@@ -290,6 +314,9 @@ export const AuthProvider = ({ children }) => {
     resetPassword,
     changePassword,
     updateUser,
+    refreshUser,
+    hasFeature,
+    featureConfig: user?.featureConfig || null,
     isAuthenticated: !!user,
     activeBreak,
     setActiveBreak,

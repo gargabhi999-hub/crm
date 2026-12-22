@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { PhoneCall, Star, Calendar, XCircle, RotateCw, Image } from 'lucide-react';
 import api from '../utils/api';
 import RightDrawer from './RightDrawer';
+import { getISTDateTimeLocalValue, parseISTDateTimeLocalToISO } from '../utils/dateTime';
 
 const CallActionModal = ({ lead, onClose, onSubmit }) => {
   const [action, setAction] = useState(null); // 'Lead', 'Followup', 'Not Interested'
@@ -75,7 +76,7 @@ const CallActionModal = ({ lead, onClose, onSubmit }) => {
     try {
       let payload = { action, ...formData };
       if (payload.callBackDt) {
-        payload.callBackDt = new Date(payload.callBackDt).toISOString();
+        payload.callBackDt = parseISTDateTimeLocalToISO(payload.callBackDt);
       }
       await onSubmit(payload);
     } catch (err) {
@@ -210,7 +211,7 @@ const CallActionModal = ({ lead, onClose, onSubmit }) => {
                   {formData.status === 'Call Back' && (
                     <div className="input-group animate-slide-up">
                       <label>Callback Date & Time *</label>
-                      <input type="datetime-local" className="input-field" value={formData.callBackDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setFormData(p => ({...p, callBackDt: e.target.value}))} required />
+                      <input type="datetime-local" className="input-field" value={formData.callBackDt} min={getISTDateTimeLocalValue()} onChange={e => setFormData(p => ({...p, callBackDt: e.target.value}))} required />
                     </div>
                   )}
                 </>

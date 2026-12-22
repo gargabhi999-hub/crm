@@ -13,6 +13,7 @@ import {
 import SuperAdminDashboard from './SuperAdminDashboard';
 import BreakTimerOverlay from '../components/BreakTimerOverlay';
 import PageHeader from '../components/PageHeader';
+import { getISTYmd } from '../utils/dateTime';
 import RightDrawer from '../components/RightDrawer';
 
 /* ─────────────────────────────────────────
@@ -107,12 +108,7 @@ const SectionLabel = ({ icon: Icon, label, accent = '#2563eb' }) => (
 /* ─────────────────────────────────────────
    MAIN DASHBOARD
 ───────────────────────────────────────── */
-const formatDateStr = (date) => {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-};
+const formatDateStr = (date) => getISTYmd(date);
 
 const Dashboard = () => {
   const { user, updateUser, activeBreak, setActiveBreak } = useAuth();
@@ -176,19 +172,38 @@ const Dashboard = () => {
     return <SuperAdminDashboard />;
   }
 
-  const fetchDashboardData = async (silent = false) => {
+  const fetchDashboardData = async (silent = false, forceRefresh = false) => {
     if (!silent) setLoading(true); else setRefreshing(true);
     try {
-      let query = '';
+      const params = new URLSearchParams();
       if (fromDate && toDate) {
-        query = `?fromDate=${fromDate}&toDate=${toDate}`;
+        params.append('fromDate', fromDate);
+        params.append('toDate', toDate);
       }
-      const statsRes = await api.get(`/contacts/stats${query}`);
-      setStats({ ...statsRes.data, totalLeadValue: statsRes.data.totalLeadAmount || 0 });
+      if (forceRefresh) {
+        params.append('refresh', 'true');
+      }
+      const query = params.toString() ? `?${params.toString()}` : '';
+      const [statsRes, leadStatsRes] = await Promise.all([
+        api.get(`/contacts/stats${query}`),
+        api.get(`/leads/stats${query}`).catch(() => ({ data: {} })),
+      ]);
+      const cStats = statsRes.data || {};
+      const lStats = leadStatsRes.data || {};
+      setStats({
+        ...cStats,
+        totalLeadValue: cStats.totalLeadAmount ?? lStats.totalLeadValue ?? 0,
+        convertedLeads: cStats.convertedLeads ?? lStats.convertedLeads ?? cStats.lead ?? 0,
+        notInterestedLeads: cStats.notInterestedLeads ?? lStats.notInterestedLeads ?? 0,
+        dncLeads: cStats.dncLeads ?? lStats.dncLeads ?? 0,
+        callbackLeads: cStats.callbackLeads ?? lStats.callbackLeads ?? 0,
+        otherLeads: cStats.otherLeads ?? lStats.otherLeads ?? 0,
+      });
       if (user?.role !== 'agent') {
+        const rangeQuery = (fromDate && toDate) ? `?fromDate=${fromDate}&toDate=${toDate}` : '';
         const [queuesRes, summaryRes] = await Promise.all([
           api.get('/contacts/agent-queues'),
-          api.get(`/contacts/agent-calls-summary${query}`)
+          api.get(`/contacts/agent-calls-summary${rangeQuery}`)
         ]);
         setQueues(queuesRes.data || []);
         setAgentCallsData(summaryRes.data || []);
@@ -204,8 +219,8 @@ const Dashboard = () => {
   useEffect(() => {
     fetchDashboardData();
     if (!socket) return;
-    const events = ['contacts_updated', 'contact_disposed', 'lead_disposed', 'dashboard_update', 'batch_uploaded', 'users_updated', 'appointment_scheduled', 'appointment_cancelled'];
-    const handler = () => fetchDashboardData(true);
+    const events = ['contacts_updated', 'contact_disposed', 'lead_disposed', 'lead_created', 'lead_updated', 'dashboard_update', 'batch_uploaded', 'users_updated', 'appointment_scheduled', 'appointment_cancelled'];
+    const handler = () => fetchDashboardData(true, true);
     events.forEach(e => socket.on(e, handler));
     return () => events.forEach(e => socket.off(e, handler));
   }, [socket, user, fromDate, toDate]);
@@ -264,8 +279,12 @@ const Dashboard = () => {
   const revenueCards = stats ? [
     { title: 'Total Leads', value: stats.allLead || 0, subtext: 'All acquired leads', icon: Star, accent: '#3b82f6' },
     { title: 'Total Revenue', value: `₹${(stats.allLeadAmount || 0).toLocaleString()}`, subtext: 'Expected lead value', icon: TrendingUp, accent: '#0ea5e9' },
-    { title: 'Converted Leads', value: stats.lead || 0, subtext: 'Successfully closed', icon: Star, accent: '#10b981' },
+    { title: 'Converted Leads', value: stats.convertedLeads ?? stats.lead ?? 0, subtext: 'Successfully closed', icon: Star, accent: '#10b981' },
     { title: 'Converted Revenue', value: `₹${(stats.totalLeadValue || 0).toLocaleString()}`, subtext: 'Aggregate lead value', icon: TrendingUp, accent: '#8b5cf6' },
+    { title: 'Not Interested Leads', value: stats.notInterestedLeads || 0, subtext: 'Declined lead offers', icon: XCircle, accent: '#ef4444' },
+    { title: 'DNC Leads', value: stats.dncLeads || 0, subtext: 'DNC / DND leads', icon: XCircle, accent: '#64748b' },
+    { title: 'Callback Leads', value: stats.callbackLeads || 0, subtext: 'Lead follow-up required', icon: PhoneCall, accent: '#06b6d4' },
+    { title: 'Other Leads', value: stats.otherLeads || 0, subtext: 'Others / pending status', icon: Clock, accent: '#a855f7' },
   ] : [];
 
   const activityCards = stats ? [
@@ -302,7 +321,7 @@ const Dashboard = () => {
             )}
 
             <button
-              onClick={() => fetchDashboardData(true)}
+              onClick={() => fetchDashboardData(true, true)}
               disabled={refreshing || loading}
               className="btn btn-outline"
               style={{
@@ -432,9 +451,22 @@ const Dashboard = () => {
                 <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }} axisLine={false} tickLine={false} />
                 <RechartsTooltip
-                  contentStyle={{ background: 'rgba(15, 23, 42, 0.9)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}
-                  itemStyle={{ color: '#fff', fontSize: 13 }}
-                  labelStyle={{ color: '#94a3b8', fontSize: 12, fontWeight: 700 }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const row = payload[0]?.payload || {};
+                    const b = row.breakdown || {};
+                    return (
+                      <div style={{ background: 'rgba(15, 23, 42, 0.94)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 12, padding: '10px 14px', color: '#fff', fontSize: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }}>
+                        <div style={{ fontWeight: 800, color: '#93c5fd', marginBottom: 4 }}>{row.name}</div>
+                        <div style={{ fontWeight: 700 }}>Total Calls: {row.callsCount ?? 0} {row.todayCalls !== undefined ? `(Today: ${row.todayCalls})` : ''}</div>
+                        <div style={{ marginTop: 4, color: '#cbd5e1', fontSize: 11, lineHeight: 1.5 }}>
+                          Workflow: {b.workflow || 0} • Contacts: {b.contacts || 0} • Leads: {b.leads || 0}
+                          <br />
+                          Callbacks: {b.callbacks || 0} • Appointments: {b.appointments || 0}
+                        </div>
+                      </div>
+                    );
+                  }}
                 />
                 <Bar dataKey="callsCount" name="Calls Done" fill="url(#colorCalls)" radius={[6, 6, 0, 0]} barSize={32} />
                 <defs>
@@ -529,7 +561,7 @@ const Dashboard = () => {
 
           <SectionLabel icon={TrendingUp} label="Leads & Revenue" accent="#0ea5e9" />
           <div className="grid-stats" style={{ marginBottom: 24 }}>
-            {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={`rev-${i}`} />)}
+            {Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={`rev-${i}`} />)}
           </div>
 
           <SectionLabel icon={Calendar} label="Active Follow-Ups" accent="var(--violet)" />

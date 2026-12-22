@@ -3,6 +3,8 @@ const { prisma } = require('../shared/db');
 const { authorize, verify } = require('../shared/authMiddleware');
 const { consolidateCallbacks, cleanupAllCallbacks } = require('../shared/callbackUtils');
 const { broadcast } = require('../shared/notificationClient');
+const { invalidateCrmCaches } = require('../shared/redis');
+const { recordCallLog } = require('../shared/callLogHelper');
 
 async function getQueueStats(agentId) {
   const pending = await prisma.contact.count({
@@ -52,10 +54,10 @@ router.post('/workflow/dispose', verify, authorize(['agent']), async (req, res) 
     const isApptChild = !!existingAppt || contact.disposition === 'Appointment' || !!contact.appointmentDt;
     const isCbChild = !isApptChild && (!!existingCb || contact.disposition === 'CallBack' || !!contact.callBackDt);
 
-    const TERMINAL_DISPOSITIONS = ['Lead', 'DoNotCall', 'DND', 'DNC', 'NotInterested', 'Not Interested'];
-    const isTerminal = TERMINAL_DISPOSITIONS.includes(disposition);
+    const RETAIN_ON_RETRY = new Set(['CallNotAnswered', 'HungUp']);
+    const shouldRetainChild = RETAIN_ON_RETRY.has(disposition);
 
-    if (isApptChild && !isTerminal) {
+    if (isApptChild && shouldRetainChild) {
       // Determine target appointment date:
       // 1. If agent explicitly selected/rescheduled appointmentDt in req.body, use it
       // 2. Otherwise retain the contact's existing appointment date, or existingAppt date, or fallback to now
@@ -103,13 +105,23 @@ router.post('/workflow/dispose', verify, authorize(['agent']), async (req, res) 
         }
       });
 
+      await recordCallLog({
+        contactId,
+        agentId: req.user._id || req.user.id,
+        adminId: contact.adminId || req.user.adminId || null,
+        source: 'workflow',
+        disposition,
+        remarks,
+      });
+
+      await invalidateCrmCaches();
       broadcast('lead_disposed', { contactId, disposition, agentId: req.user._id || req.user.id, agentName: req.user.name, timestamp: new Date() });
       broadcast('dashboard_update');
       broadcast('contacts_updated');
       return res.json({ success: true, isChildRetained: true, retainedType: 'appointment' });
     }
 
-    if (isCbChild && !isTerminal) {
+    if (isCbChild && shouldRetainChild) {
       // Determine target callback date:
       // 1. If agent explicitly selected/rescheduled callBackDt in req.body, use it
       // 2. Otherwise retain the contact's existing callback date, or existingCb date, or fallback to now
@@ -158,6 +170,17 @@ router.post('/workflow/dispose', verify, authorize(['agent']), async (req, res) 
         }
       });
 
+      await recordCallLog({
+        contactId,
+        agentId: req.user._id || req.user.id,
+        adminId: contact.adminId || req.user.adminId || null,
+        source: 'workflow',
+        disposition,
+        status: 'Call Back',
+        remarks,
+      });
+
+      await invalidateCrmCaches();
       broadcast('lead_disposed', { contactId, disposition, agentId: req.user._id || req.user.id, agentName: req.user.name, timestamp: new Date() });
       broadcast('dashboard_update');
       broadcast('contacts_updated');
@@ -166,10 +189,28 @@ router.post('/workflow/dispose', verify, authorize(['agent']), async (req, res) 
 
     const update = {
       disposition,
+      subDisposition: null,
       remarks: remarks || '',
       disposedBy: req.user._id || req.user.id,
-      disposedAt: new Date()
+      disposedAt: new Date(),
+      lastCallAttempt: new Date(),
+      callAttempts: (contact.callAttempts || 0) + 1,
+      lastModified: new Date(),
+      lateNotified: false,
     };
+
+    if (disposition !== 'Appointment') {
+      update.appointmentDt = null;
+      update.appointmentStatus = null;
+      update.reminderSent = false;
+    }
+    if (disposition !== 'CallBack') {
+      update.callBackDt = null;
+      update.cbReminderSent = false;
+      if (contact.status === 'Call Back' || contact.status === 'CallBack' || contact.disposition === 'CallBack') {
+        update.status = null;
+      }
+    }
 
     if (disposition === 'Lead') {
       update.leadAmount = parseFloat(leadAmount);
@@ -226,6 +267,8 @@ router.post('/workflow/dispose', verify, authorize(['agent']), async (req, res) 
         });
         update.queueOrder = maxOrderContact ? (maxOrderContact.queueOrder + 1) : 1;
       }
+    } else {
+      update.queueOrder = 999999;
     }
 
     await prisma.contact.update({
@@ -235,9 +278,26 @@ router.post('/workflow/dispose', verify, authorize(['agent']), async (req, res) 
 
     const fields = contact.fields || {};
     const phoneNum = fields.Phone || fields.phone || fields.Mobile;
-    if (disposition === 'CallBack') await consolidateCallbacks(phoneNum);
-    else if (isTerminal && phoneNum) await cleanupAllCallbacks(phoneNum);
+    if (disposition !== 'Appointment') {
+      await prisma.appointment.deleteMany({ where: { contactId } });
+    }
+    if (disposition !== 'CallBack') {
+      await prisma.callback.deleteMany({ where: { contactId } });
+      if (phoneNum) await cleanupAllCallbacks(phoneNum, contact.adminId, { excludeContactId: contactId });
+    } else {
+      await consolidateCallbacks(phoneNum, contact.adminId);
+    }
 
+    await recordCallLog({
+      contactId,
+      agentId: req.user._id || req.user.id,
+      adminId: contact.adminId || req.user.adminId || null,
+      source: 'workflow',
+      disposition,
+      remarks,
+    });
+
+    await invalidateCrmCaches();
     broadcast('lead_disposed', { contactId, disposition, agentId: req.user._id || req.user.id, agentName: req.user.name, timestamp: new Date() });
     broadcast('dashboard_update');
     broadcast('contacts_updated');

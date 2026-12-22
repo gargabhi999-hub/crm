@@ -15,6 +15,11 @@ const {
   sanitizeUser,
 } = require('../shared/validation');
 const { getCache, setCache, isRedisConnected, invalidateCrmCaches } = require('../shared/redis');
+const {
+  normalizeFeatureConfig,
+  resolveUserFeatureConfig,
+  requireFeature,
+} = require('../shared/adminConfig');
 
 const ADMIN_ALLOWED_CREATE_ROLES = new Set(['agent', 'tl']);
 
@@ -141,7 +146,10 @@ function createUsersRouter(io) {
       }
 
       const payload = {
-        user: sanitizeUser(currentUser),
+        user: sanitizeUser({
+          ...currentUser,
+          featureConfig: await resolveUserFeatureConfig(currentUser),
+        }),
         organization: {
           tlName: tlUser ? (tlUser.name || tlUser.username) : null,
           tlEmail: tlUser?.email || null,
@@ -280,10 +288,77 @@ function createUsersRouter(io) {
         orderBy: { name: 'asc' },
       });
 
-      return res.json(users.map(sanitizeUser));
+      return res.json(users.map((u) => {
+        const sanitized = sanitizeUser(u);
+        if (sanitized.role === 'admin') {
+          sanitized.featureConfig = normalizeFeatureConfig(sanitized.featureConfig);
+        }
+        return sanitized;
+      }));
     } catch (err) {
       console.error('Fetch users error:', err.message);
       return res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  // GET /api/users/:id/feature-config - SuperAdmin or the Admin themselves
+  router.get('/:id/feature-config', verify, authorize(['superadmin', 'admin']), async (req, res) => {
+    try {
+      const targetId = req.params.id;
+      if (req.user.role === 'admin' && targetId !== (req.user._id || req.user.id)) {
+        return res.status(403).json({ error: 'Access denied.' });
+      }
+      const target = await prisma.user.findFirst({
+        where: { id: targetId, isDeleted: false },
+        select: { id: true, name: true, username: true, role: true, featureConfig: true },
+      });
+      if (!target) {
+        return res.status(404).json({ error: 'Admin user not found.' });
+      }
+      return res.json({
+        userId: target.id,
+        name: target.name || target.username,
+        role: target.role,
+        featureConfig: normalizeFeatureConfig(target.featureConfig),
+      });
+    } catch (err) {
+      console.error('Fetch feature config error:', err.message);
+      return res.status(500).json({ error: 'Failed to load admin configuration.' });
+    }
+  });
+
+  // PUT /api/users/:id/feature-config - SuperAdmin ONLY configures Admin feature access & lifecycle behavior
+  router.put('/:id/feature-config', verify, authorize(['superadmin']), async (req, res) => {
+    try {
+      const targetId = req.params.id;
+      const target = await prisma.user.findFirst({
+        where: { id: targetId, role: 'admin', isDeleted: false },
+        select: { id: true, name: true, username: true, role: true },
+      });
+      if (!target) {
+        return res.status(404).json({ error: 'Target Admin account not found.' });
+      }
+
+      const normalizedConfig = normalizeFeatureConfig(req.body);
+      await prisma.user.update({
+        where: { id: target.id },
+        data: { featureConfig: normalizedConfig },
+      });
+
+      await invalidateCrmCaches();
+      if (io) {
+        io.emit('feature_config_updated', { adminId: target.id, featureConfig: normalizedConfig });
+        io.emit('users_updated', { userId: target.id });
+      }
+
+      return res.json({
+        success: true,
+        userId: target.id,
+        featureConfig: normalizedConfig,
+      });
+    } catch (err) {
+      console.error('Update feature config error:', err.message);
+      return res.status(500).json({ error: 'Failed to update admin configuration.' });
     }
   });
 
@@ -328,7 +403,7 @@ function createUsersRouter(io) {
   });
 
   // POST /api/users - create user (superadmin creates admin; admin creates tl/agent)
-  router.post('/', verify, authorize(['superadmin', 'admin']), async (req, res) => {
+  router.post('/', verify, authorize(['superadmin', 'admin']), requireFeature('userManagement'), async (req, res) => {
     try {
       const { username, email, password, name, role, tlId, receiverMail, smtpGmail, smtpPassword } = req.body;
 
@@ -439,6 +514,12 @@ function createUsersRouter(io) {
     try {
       const { name, password, active, tlId, agentAction, newTlId, reactivateAgents, receiverMail, smtpGmail, smtpPassword } = req.body;
       const userId = req.params.id;
+      if (req.user.role === 'admin' && userId !== req.user.id) {
+        const cfg = req.user.featureConfig || (await resolveUserFeatureConfig(req.user));
+        if (cfg?.modules?.userManagement === false) {
+          return res.status(403).json({ error: 'User Management is disabled for your organization by Super Admin.' });
+        }
+      }
 
       const existingUser = await prisma.user.findUnique({
         where: { id: userId },

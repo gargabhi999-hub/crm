@@ -6,6 +6,19 @@ const { consolidateCallbacks, cleanupAllCallbacks, normalizePhone } = require('.
 const { broadcast } = require('../shared/notificationClient');
 const { triggerConversionEmail } = require('../shared/triggerConversionEmail');
 const { getCache, setCache, invalidateCrmCaches } = require('../shared/redis');
+const {
+  formatDateTimeIST,
+  formatTimeOnlyIST,
+  formatRemarkTimestampIST,
+  getISTDateRangeBounds,
+  getISTTodayBounds,
+  parseRemarkDateIST,
+} = require('../shared/timeUtils');
+const {
+  resolveAdminFeatureConfigByAdminId,
+  resolveUserFeatureConfig,
+} = require('../shared/adminConfig');
+const { recordCallLog, countCallsInRange, getAgentCallSummaryRows } = require('../shared/callLogHelper');
 
 async function getTlAgentIds(tlUser) {
   const tlId = tlUser._id || tlUser.id;
@@ -329,18 +342,28 @@ router.get('/', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), async
   }
 });
 
-router.post('/:id/dispose', verify, authorize(['agent']), async (req, res) => {
+router.post('/:id/dispose', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), async (req, res) => {
   try {
-    const { disposition, remarks, appointmentDt, leadAmount, callBackDt, status, statusDetails, transactionId } = req.body;
-    const query = { id: req.params.id, isDeleted: false };
-    if (!['superadmin', 'admin', 'tl'].includes(req.user.role)) {
-      query.assignedTo = req.user._id || req.user.id;
-    }
+    const { disposition, remarks, appointmentDt, leadAmount, callBackDt, status, statusDetails, transactionId, callSource } = req.body;
     const contact = await prisma.contact.findFirst({
-      where: query
+      where: { id: req.params.id, isDeleted: false }
     });
 
     if (!contact) return res.status(404).json({ error: 'Contact not found' });
+    if (!(await canAccessContactRecord(req.user, contact))) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    const orgConfig = contact.adminId
+      ? await resolveAdminFeatureConfigByAdminId(contact.adminId)
+      : await resolveUserFeatureConfig(req.user);
+
+    if (callSource === 'contacts' && req.user.role !== 'superadmin' && orgConfig.modules?.allContactsCallDispose === false) {
+      return res.status(403).json({ error: 'All Contacts Call & Disposition is disabled by Super Admin.' });
+    }
+
+    const apptPolicy = orgConfig.behavior?.appointmentPolicy || 'default';
+    const cbPolicy = orgConfig.behavior?.callbackPolicy || 'default';
 
     const DISP_LABELS = {
       'Lead': 'Lead', 'Appointment': 'Appointment', 'CallNotAnswered': 'Call Not Answered',
@@ -349,9 +372,7 @@ router.post('/:id/dispose', verify, authorize(['agent']), async (req, res) => {
     };
     
     const dispositionLabel = DISP_LABELS[disposition] || disposition;
-    const dateStr = new Date().toLocaleString('en-US', {
-      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: true
-    });
+    const dateStr = formatRemarkTimestampIST(new Date());
     const agentName = req.user.name || req.user.username || 'Agent';
     const newRemarkEntry = `[${dispositionLabel} by ${agentName} on ${dateStr}]: ${remarks || ''}`;
     const updatedRemarks = contact.remarks ? `${contact.remarks} | ${newRemarkEntry}` : newRemarkEntry;
@@ -364,12 +385,19 @@ router.post('/:id/dispose', verify, authorize(['agent']), async (req, res) => {
     const isApptChild = !!existingAppt || contact.disposition === 'Appointment' || !!contact.appointmentDt;
     const isCbChild = !isApptChild && (!!existingCb || contact.disposition === 'CallBack' || !!contact.callBackDt);
 
-    // Terminal dispositions: only these remove contact from Appointment or Callback
-    const TERMINAL_DISPOSITIONS = ['Lead', 'DoNotCall', 'DND', 'DNC', 'NotInterested', 'Not Interested'];
-    const isTerminal = TERMINAL_DISPOSITIONS.includes(disposition);
+    const callerId = req.user._id || req.user.id;
+    const actorAgentId = req.user.role === 'agent' ? callerId : (contact.assignedTo || callerId);
+    const effectiveAdminId = contact.adminId || req.user.adminId || (req.user.role === 'admin' ? callerId : null);
+    const effectiveSource = callSource || (isApptChild ? 'appointments' : isCbChild ? 'callbacks' : 'workflow');
 
-    // Non-terminal disposal on an Appointment child: keep in appointments, update remarks
-    if (isApptChild && !isTerminal) {
+    // Only retry outcomes (CallNotAnswered / HungUp) keep the parent Appointment or Callback active,
+    // UNLESS Admin configured "delete_on_call_or_workflow".
+    const RETAIN_ON_RETRY = new Set(['CallNotAnswered', 'HungUp']);
+    const shouldRetainAppt = RETAIN_ON_RETRY.has(disposition) && apptPolicy !== 'delete_on_call_or_workflow';
+    const shouldRetainCb = RETAIN_ON_RETRY.has(disposition) && cbPolicy !== 'delete_on_call_or_workflow';
+
+    // Non-terminal retry on an Appointment child: keep in appointments, update remarks
+    if (isApptChild && shouldRetainAppt) {
       // Determine target appointment date:
       // 1. If agent explicitly selected/rescheduled appointmentDt in req.body, use it
       // 2. Otherwise retain the contact's existing appointment date, or existingAppt date, or fallback to now
@@ -426,14 +454,25 @@ router.post('/:id/dispose', verify, authorize(['agent']), async (req, res) => {
         }
       });
 
+      await recordCallLog({
+        contactId: req.params.id,
+        agentId: actorAgentId,
+        adminId: effectiveAdminId,
+        source: effectiveSource,
+        disposition,
+        status: 'Retained Appointment',
+        remarks,
+      });
+
+      await invalidateCrmCaches();
       broadcast('contact_disposed', { contactId: req.params.id, disposition, agentName: req.user.name });
       broadcast('dashboard_update');
       broadcast('contacts_updated');
       return res.json({ success: true, isChildRetained: true, retainedType: 'appointment' });
     }
 
-    // Non-terminal disposal on a Callback child: keep in callbacks, update remarks
-    if (isCbChild && !isTerminal) {
+    // Non-terminal retry on a Callback child: keep in callbacks, update remarks
+    if (isCbChild && shouldRetainCb) {
       // Determine target callback date:
       // 1. If agent explicitly selected/rescheduled callBackDt in req.body, use it
       // 2. Otherwise retain the contact's existing callback date, or existingCb date, or fallback to now
@@ -494,16 +533,48 @@ router.post('/:id/dispose', verify, authorize(['agent']), async (req, res) => {
         }
       });
 
+      await recordCallLog({
+        contactId: req.params.id,
+        agentId: actorAgentId,
+        adminId: effectiveAdminId,
+        source: effectiveSource,
+        disposition,
+        status: 'Call Back',
+        remarks,
+      });
+
+      await invalidateCrmCaches();
       broadcast('contact_disposed', { contactId: req.params.id, disposition, agentName: req.user.name });
       broadcast('dashboard_update');
       broadcast('contacts_updated');
       return res.json({ success: true, isChildRetained: true, retainedType: 'callback' });
     }
 
+    const isLeadCallback = disposition === 'Lead' && (status === 'Call Back' || status === 'CallBack');
     const update = {
-      disposition, remarks: updatedRemarks,
-      disposedBy: req.user._id || req.user.id, disposedAt: new Date()
+      disposition,
+      subDisposition: null,
+      remarks: updatedRemarks,
+      disposedBy: req.user._id || req.user.id,
+      disposedAt: new Date(),
+      lastCallAttempt: new Date(),
+      callAttempts: (contact.callAttempts || 0) + 1,
+      lastModified: new Date(),
+      lateNotified: false,
     };
+
+    if (disposition !== 'Appointment') {
+      update.appointmentDt = null;
+      update.appointmentStatus = null;
+      update.reminderSent = false;
+    }
+    if (disposition !== 'CallBack' && !isLeadCallback) {
+      update.callBackDt = null;
+      update.cbReminderSent = false;
+      if (contact.status === 'Call Back' || contact.status === 'CallBack' || contact.disposition === 'CallBack') {
+        update.status = null;
+      }
+    }
 
     if (disposition === 'Lead') {
       update.leadAmount = parseFloat(leadAmount) || 0;
@@ -544,16 +615,83 @@ router.post('/:id/dispose', verify, authorize(['agent']), async (req, res) => {
 
     await prisma.contact.update({ where: { id: req.params.id }, data: update });
 
-    if (isTerminal) {
-      await Promise.all([
-        prisma.appointment.deleteMany({ where: { contactId: req.params.id } }),
-        prisma.callback.deleteMany({ where: { contactId: req.params.id } })
-      ]);
-    }
-
     const fields = contact.fields || {};
     const phoneNum = fields.Phone || fields.phone || fields.Mobile;
-    if (disposition !== 'CallBack' && isTerminal && phoneNum) await cleanupAllCallbacks(phoneNum);
+    const isRetryDisp = RETAIN_ON_RETRY.has(disposition);
+
+    if (disposition !== 'Appointment') {
+      if (apptPolicy === 'retain_after_complete' && (existingAppt || isApptChild) && !isRetryDisp) {
+        const completedStatus = `Completed (${dispositionLabel})`;
+        if (existingAppt) {
+          await prisma.appointment.update({
+            where: { id: existingAppt.id },
+            data: { status: completedStatus, remarks: updatedRemarks, lastModified: new Date() },
+          });
+        } else {
+          await prisma.appointment.create({
+            data: {
+              contactId: contact.id,
+              fields: contact.fields || {},
+              batchId: contact.batchId,
+              assignedTo: contact.assignedTo || callerId,
+              agentName: contact.agentName || req.user.name,
+              adminId: contact.adminId,
+              appointmentDt: contact.appointmentDt || new Date(),
+              status: completedStatus,
+              remarks: updatedRemarks,
+              lastModified: new Date(),
+            },
+          });
+        }
+      } else {
+        await prisma.appointment.deleteMany({ where: { contactId: req.params.id } });
+      }
+    }
+
+    if (disposition !== 'CallBack' && !isLeadCallback) {
+      if (cbPolicy === 'retain_after_complete' && (existingCb || isCbChild) && !isRetryDisp) {
+        const completedStatus = `Completed (${dispositionLabel})`;
+        if (existingCb) {
+          await prisma.callback.update({
+            where: { id: existingCb.id },
+            data: { status: completedStatus, remarks: updatedRemarks, lastModified: new Date() },
+          });
+        } else {
+          await prisma.callback.create({
+            data: {
+              contactId: contact.id,
+              fields: contact.fields || {},
+              batchId: contact.batchId,
+              assignedTo: contact.assignedTo || callerId,
+              agentName: contact.agentName || req.user.name,
+              adminId: contact.adminId,
+              callBackDt: contact.callBackDt || new Date(),
+              status: completedStatus,
+              source: 'workflow',
+              remarks: updatedRemarks,
+              lastModified: new Date(),
+            },
+          });
+        }
+      } else {
+        await prisma.callback.deleteMany({ where: { contactId: req.params.id } });
+        if (phoneNum) {
+          await cleanupAllCallbacks(phoneNum, contact.adminId || null, { excludeContactId: req.params.id });
+        }
+      }
+
+      await prisma.lead.updateMany({
+        where: {
+          contactId: req.params.id,
+          status: { in: ['Call Back', 'CallBack'] },
+        },
+        data: {
+          status: disposition === 'NotInterested' ? 'Not Interested' : disposition,
+          remarks: updatedRemarks,
+          lastModified: new Date(),
+        },
+      });
+    }
 
     let emailResult = null;
     if (disposition === 'Lead') {
@@ -587,27 +725,48 @@ router.post('/:id/dispose', verify, authorize(['agent']), async (req, res) => {
         });
       }
     } else if (disposition === 'Appointment') {
+      if (apptPolicy === 'delete_on_call_or_workflow') {
+        await prisma.appointment.deleteMany({ where: { contactId: req.params.id } });
+      }
       await prisma.appointment.create({
         data: {
           contactId: req.params.id, fields: contact.fields || {}, batchId: contact.batchId,
           assignedTo: req.user._id || req.user.id, agentName: req.user.name,
           appointmentDt: appointmentDt ? new Date(appointmentDt) : new Date(),
-          remarks: remarks || '', adminId: contact.adminId
+          remarks: updatedRemarks || remarks || '', adminId: contact.adminId
         }
       });
     } else if (disposition === 'CallBack') {
+      if (cbPolicy === 'delete_on_call_or_workflow') {
+        await prisma.callback.deleteMany({ where: { contactId: req.params.id } });
+      }
       await prisma.callback.create({
         data: {
           contactId: req.params.id, fields: contact.fields || {}, batchId: contact.batchId,
-          assignedTo: req.user._id || req.user.id, agentName: req.user.name,
+          assignedTo: contact.assignedTo || req.user._id || req.user.id, agentName: contact.agentName || req.user.name,
           callBackDt: callBackDt ? new Date(callBackDt) : new Date(),
-          remarks: remarks || '', adminId: contact.adminId, source: 'workflow'
+          remarks: updatedRemarks, adminId: contact.adminId, status: 'Call Back', source: callSource || 'workflow'
         }
       });
-      if (phoneNum) await consolidateCallbacks(phoneNum);
+      if (phoneNum && cbPolicy !== 'delete_on_call_or_workflow') {
+        await consolidateCallbacks(phoneNum, contact.adminId || null);
+      }
     }
 
-    broadcast('contact_disposed', { contactId: req.params.id, disposition, agentName: req.user.name });
+    await recordCallLog({
+      contactId: req.params.id,
+      agentId: actorAgentId,
+      adminId: effectiveAdminId,
+      source: effectiveSource,
+      disposition,
+      status: update.status || null,
+      remarks,
+    });
+
+    await invalidateCrmCaches();
+    broadcast('contact_disposed', { contactId: req.params.id, disposition, status: update.status, agentName: req.user.name });
+    broadcast('dashboard_update');
+    broadcast('contacts_updated');
     res.json({ success: true, emailResult });
   } catch (err) {
     console.error(err);
@@ -721,7 +880,7 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
         breached: false,
         type: 'appointment',
         title: `Appointment in ${mins} Min`,
-        message: `${getName(a.fields)}${phone ? ` (${phone})` : ''} at ${new Date(a.appointmentDt).toLocaleTimeString()}`,
+        message: `${getName(a.fields)}${phone ? ` (${phone})` : ''} at ${formatTimeOnlyIST(a.appointmentDt)}`,
         path: '/appointments',
       });
     });
@@ -739,7 +898,7 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
         breached: false,
         type: 'callback',
         title: `Callback in ${mins} Min`,
-        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} at ${new Date(c.callBackDt).toLocaleTimeString()}`,
+        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} at ${formatTimeOnlyIST(c.callBackDt)}`,
         path: '/callbacks',
       });
     });
@@ -757,14 +916,18 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       notifications.push({
         contactId: c.id, phone, scheduledAt: c.callBackDt, breached: true,
         type: 'callback', title: '⚠️ Callback Breached',
-        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} — was due at ${c.callBackDt ? new Date(c.callBackDt).toLocaleString() : ''}`,
+        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} — was due at ${c.callBackDt ? formatDateTimeIST(c.callBackDt) : ''}`,
         path: '/callbacks'
       });
     });
 
     // --- Past-due Callbacks from callbacks table ---
     const pastDueCallbackRecords = await prisma.callback.findMany({
-      where: { assignedTo: userId, callBackDt: { lt: now } },
+      where: {
+        assignedTo: userId,
+        callBackDt: { lt: now },
+        OR: [{ status: null }, { NOT: { status: { startsWith: 'Completed' } } }],
+      },
       orderBy: { callBackDt: 'desc' }, take: 20
     });
     pastDueCallbackRecords.forEach(cb => {
@@ -775,7 +938,7 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       notifications.push({
         contactId: cb.contactId || cb.id, phone, scheduledAt: cb.callBackDt, breached: true,
         type: 'callback', title: '⚠️ Callback Breached',
-        message: `${getName(cb.fields)}${phone ? ` (${phone})` : ''} — was due at ${cb.callBackDt ? new Date(cb.callBackDt).toLocaleString() : ''}`,
+        message: `${getName(cb.fields)}${phone ? ` (${phone})` : ''} — was due at ${cb.callBackDt ? formatDateTimeIST(cb.callBackDt) : ''}`,
         path: '/callbacks'
       });
     });
@@ -793,14 +956,18 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       notifications.push({
         contactId: c.id, phone, scheduledAt: c.appointmentDt, breached: true,
         type: 'appointment', title: '⚠️ Appointment Breached',
-        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} — was due at ${c.appointmentDt ? new Date(c.appointmentDt).toLocaleString() : ''}`,
+        message: `${getName(c.fields)}${phone ? ` (${phone})` : ''} — was due at ${c.appointmentDt ? formatDateTimeIST(c.appointmentDt) : ''}`,
         path: '/appointments'
       });
     });
 
     // --- Past-due Appointments from appointments table ---
     const pastDueAppointmentRecords = await prisma.appointment.findMany({
-      where: { assignedTo: userId, appointmentDt: { lt: now } },
+      where: {
+        assignedTo: userId,
+        appointmentDt: { lt: now },
+        OR: [{ status: null }, { NOT: { status: { startsWith: 'Completed' } } }],
+      },
       orderBy: { appointmentDt: 'desc' }, take: 20
     });
     pastDueAppointmentRecords.forEach(appt => {
@@ -811,7 +978,7 @@ router.get('/notifications', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       notifications.push({
         contactId: appt.contactId || appt.id, phone, scheduledAt: appt.appointmentDt, breached: true,
         type: 'appointment', title: '⚠️ Appointment Breached',
-        message: `${getName(appt.fields)}${phone ? ` (${phone})` : ''} — was due at ${appt.appointmentDt ? new Date(appt.appointmentDt).toLocaleString() : ''}`,
+        message: `${getName(appt.fields)}${phone ? ` (${phone})` : ''} — was due at ${appt.appointmentDt ? formatDateTimeIST(appt.appointmentDt) : ''}`,
         path: '/appointments'
       });
     });
@@ -842,11 +1009,16 @@ router.get('/admin-stats', verify, authorize(['superadmin']), async (req, res) =
     
     const params = [];
     let paramCount = 1;
-    if (fromDate && toDate) {
-      const start = new Date(fromDate);
-      const end = new Date(new Date(toDate).setHours(23, 59, 59, 999));
-      queryText += ` AND disposed_at >= $${paramCount++} AND disposed_at <= $${paramCount++}`;
-      params.push(start, end);
+    if (fromDate || toDate) {
+      const { start, end } = getISTDateRangeBounds(fromDate, toDate);
+      if (start) {
+        queryText += ` AND disposed_at >= $${paramCount++}`;
+        params.push(start);
+      }
+      if (end) {
+        queryText += ` AND disposed_at <= $${paramCount++}`;
+        params.push(end);
+      }
     }
     
     queryText += ` GROUP BY admin_id`;
@@ -881,7 +1053,7 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
   try {
     const userId = req.user._id || req.user.id;
     const { agentId, fromDate, toDate, adminId, refresh } = req.query;
-    const statsCacheKey = `crm:contacts_stats:${userId}_${req.user.role}_${agentId || ''}_${fromDate || ''}_${toDate || ''}_${adminId || 'all'}`;
+    const statsCacheKey = `crm:contacts_stats:v2:${userId}_${req.user.role}_${agentId || ''}_${fromDate || ''}_${toDate || ''}_${adminId || 'all'}`;
     if (refresh !== 'true') {
       const cachedStats = await getCache(statsCacheKey);
       if (cachedStats) {
@@ -889,12 +1061,12 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
       }
     }
 
-    let conditions = ["is_deleted = false"];
+    let conditions = ["c.is_deleted = false"];
     let params = [];
     let paramCount = 1;
 
     if (req.user.role === 'agent') {
-      conditions.push(`assigned_to = $${paramCount++}`);
+      conditions.push(`c.assigned_to = $${paramCount++}`);
       params.push(userId);
     } else if (req.user.role === 'tl') {
       const agents = await prisma.user.findMany({ where: { tlId: userId }, select: { id: true } });
@@ -904,63 +1076,106 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
         return res.json({
           total: 0, pending: 0, lead: 0, appointment: 0, callBack: 0, invalid: 0, hungUp: 0, doNotCall: 0,
           notInterested: 0, languageBarrier: 0,
-          totalLeadAmount: 0, totalAdmins, allLead: 0, allLeadAmount: 0, todayCalls: 0
+          totalLeadAmount: 0, totalAdmins, allLead: 0, allLeadAmount: 0, todayCalls: 0,
+          convertedLeads: 0, notInterestedLeads: 0, dncLeads: 0, callbackLeads: 0, otherLeads: 0
         });
       }
       if (agentId && agentIds.includes(agentId)) {
-        conditions.push(`assigned_to = $${paramCount++}`);
+        conditions.push(`c.assigned_to = $${paramCount++}`);
         params.push(agentId);
       } else {
         const placeholders = agentIds.map(() => `$${paramCount++}`).join(',');
-        conditions.push(`assigned_to IN (${placeholders})`);
+        conditions.push(`c.assigned_to IN (${placeholders})`);
         params.push(...agentIds);
       }
     } else if (req.user.role === 'admin') {
-      conditions.push(`admin_id = $${paramCount++}`);
-      params.push(userId);
+      const orgUsers = await prisma.user.findMany({
+        where: { OR: [{ id: userId }, { adminId: userId }] },
+        select: { id: true }
+      });
+      const orgUserIds = orgUsers.map(u => u.id);
       if (agentId) {
-        conditions.push(`assigned_to = $${paramCount++}`);
-        params.push(agentId);
+        if (orgUserIds.includes(agentId)) {
+          conditions.push(`c.assigned_to = $${paramCount++}`);
+          params.push(agentId);
+        } else {
+          conditions.push('1 = 0');
+        }
+      } else if (orgUserIds.length > 0) {
+        const adminIdx = paramCount++;
+        const placeholders = orgUserIds.map(() => `$${paramCount++}`).join(',');
+        conditions.push(`(c.admin_id = $${adminIdx} OR c.assigned_to IN (${placeholders}))`);
+        params.push(userId, ...orgUserIds);
+      } else {
+        conditions.push(`c.admin_id = $${paramCount++}`);
+        params.push(userId);
       }
     } else { // superadmin
       if (adminId && adminId !== 'all') {
-        conditions.push(`admin_id = $${paramCount++}`);
+        conditions.push(`c.admin_id = $${paramCount++}`);
         params.push(adminId);
       }
       if (agentId) {
-        conditions.push(`assigned_to = $${paramCount++}`);
+        conditions.push(`c.assigned_to = $${paramCount++}`);
         params.push(agentId);
       }
     }
 
-    if (fromDate && toDate) {
-      const start = new Date(fromDate);
-      const end = new Date(new Date(toDate).setHours(23, 59, 59, 999));
-      conditions.push(`(
-        (disposed_at >= $${paramCount++} AND disposed_at <= $${paramCount++})
-        OR
-        ((disposition IS NULL OR disposition = '') AND created_at >= $${paramCount++} AND created_at <= $${paramCount++})
-      )`);
-      params.push(start, end, start, end);
+    if (fromDate || toDate) {
+      const { start, end } = getISTDateRangeBounds(fromDate, toDate);
+      if (start && end) {
+        conditions.push(`(
+          (c.disposed_at >= $${paramCount++} AND c.disposed_at <= $${paramCount++})
+          OR
+          ((c.disposition IS NULL OR c.disposition = '') AND c.created_at >= $${paramCount++} AND c.created_at <= $${paramCount++})
+        )`);
+        params.push(start, end, start, end);
+      } else if (start) {
+        conditions.push(`(
+          c.disposed_at >= $${paramCount++}
+          OR
+          ((c.disposition IS NULL OR c.disposition = '') AND c.created_at >= $${paramCount++})
+        )`);
+        params.push(start, start);
+      } else if (end) {
+        conditions.push(`(
+          c.disposed_at <= $${paramCount++}
+          OR
+          ((c.disposition IS NULL OR c.disposition = '') AND c.created_at <= $${paramCount++})
+        )`);
+        params.push(end, end);
+      }
     }
 
     const queryText = `
       SELECT 
         COUNT(*)::int as total,
-        COUNT(CASE WHEN disposition IS NULL OR disposition = '' THEN 1 END)::int as pending,
-        COUNT(CASE WHEN disposition = 'Lead' AND status = 'Converted' THEN 1 END)::int as lead,
-        COUNT(CASE WHEN disposition = 'Appointment' THEN 1 END)::int as appointment,
-        COUNT(CASE WHEN disposition = 'CallBack' THEN 1 END)::int as callback,
-        COUNT(CASE WHEN disposition = 'Invalid' THEN 1 END)::int as invalid,
-        COUNT(CASE WHEN disposition = 'HungUp' THEN 1 END)::int as hungup,
-        COUNT(CASE WHEN disposition = 'CallNotAnswered' THEN 1 END)::int as callnotanswered,
-        COUNT(CASE WHEN disposition = 'DoNotCall' THEN 1 END)::int as donotcall,
-        COUNT(CASE WHEN disposition = 'NotInterested' THEN 1 END)::int as notinterested,
-        COUNT(CASE WHEN disposition = 'LanguageBarrier' THEN 1 END)::int as languagebarrier,
-        COALESCE(SUM(CASE WHEN disposition = 'Lead' AND status = 'Converted' THEN COALESCE(charity_amount, lead_amount) END), 0)::float as totalleadamount,
-        COUNT(CASE WHEN disposition = 'Lead' THEN 1 END)::int as alllead,
-        COALESCE(SUM(CASE WHEN disposition = 'Lead' THEN COALESCE(charity_amount, lead_amount) END), 0)::float as allleadamount
-      FROM contacts
+        COUNT(CASE WHEN c.disposition IS NULL OR c.disposition = '' THEN 1 END)::int as pending,
+        COUNT(CASE WHEN c.disposition = 'Lead' AND COALESCE(l.status, c.status) = 'Converted' THEN 1 END)::int as lead,
+        COUNT(CASE WHEN c.disposition = 'Appointment' THEN 1 END)::int as appointment,
+        COUNT(CASE WHEN c.disposition = 'CallBack' THEN 1 END)::int as callback,
+        COUNT(CASE WHEN c.disposition = 'Invalid' THEN 1 END)::int as invalid,
+        COUNT(CASE WHEN c.disposition = 'HungUp' THEN 1 END)::int as hungup,
+        COUNT(CASE WHEN c.disposition = 'CallNotAnswered' THEN 1 END)::int as callnotanswered,
+        COUNT(CASE WHEN c.disposition = 'DoNotCall' THEN 1 END)::int as donotcall,
+        COUNT(CASE WHEN c.disposition = 'NotInterested' THEN 1 END)::int as notinterested,
+        COUNT(CASE WHEN c.disposition = 'LanguageBarrier' THEN 1 END)::int as languagebarrier,
+        COALESCE(SUM(CASE WHEN c.disposition = 'Lead' AND COALESCE(l.status, c.status) = 'Converted' THEN COALESCE(c.charity_amount, l.charity_amount, l.lead_amount, c.lead_amount) END), 0)::float as totalleadamount,
+        COUNT(CASE WHEN c.disposition = 'Lead' THEN 1 END)::int as alllead,
+        COALESCE(SUM(CASE WHEN c.disposition = 'Lead' THEN COALESCE(c.charity_amount, l.charity_amount, l.lead_amount, c.lead_amount) END), 0)::float as allleadamount,
+        COUNT(CASE WHEN c.disposition = 'Lead' AND COALESCE(l.status, c.status) = 'Converted' THEN 1 END)::int as convertedleads,
+        COUNT(CASE WHEN c.disposition = 'Lead' AND COALESCE(l.status, c.status) = 'Not Interested' THEN 1 END)::int as notinterestedleads,
+        COUNT(CASE WHEN c.disposition = 'Lead' AND COALESCE(l.status, c.status) IN ('DNC/DND', 'DNC', 'DND', 'Do Not Call') THEN 1 END)::int as dncleads,
+        COUNT(CASE WHEN c.disposition = 'Lead' AND COALESCE(l.status, c.status) IN ('Call Back', 'CallBack') THEN 1 END)::int as callbackleads,
+        COUNT(CASE WHEN c.disposition = 'Lead' AND COALESCE(l.status, c.status, '') NOT IN ('Converted', 'Not Interested', 'DNC/DND', 'DNC', 'DND', 'Do Not Call', 'Call Back', 'CallBack') THEN 1 END)::int as otherleads
+      FROM contacts c
+      LEFT JOIN LATERAL (
+        SELECT status, lead_amount, charity_amount
+        FROM leads l
+        WHERE c.disposition = 'Lead' AND l.contact_id = c._id
+        ORDER BY COALESCE(l.last_modified, l.created_at) DESC NULLS LAST
+        LIMIT 1
+      ) l ON true
       WHERE ${conditions.join(' AND ')}
     `;
 
@@ -968,46 +1183,28 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
     const s = statsArray[0] || {};
     const totalAdmins = await prisma.user.count({ where: { role: 'admin', isDeleted: false } });
 
-    // Calculate total calls done today (real-time per day)
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
-
-    const todayWhere = {
-      isDeleted: false,
-      disposedAt: {
-        gte: todayStart,
-        lte: todayEnd
-      }
-    };
-
-    if (req.user.role === 'agent') {
-      todayWhere.assignedTo = userId;
-    } else if (req.user.role === 'tl') {
+    // Calculate total calls done today in IST (Asia/Kolkata) across ALL sources (workflow, contacts, leads, callbacks, appointments)
+    const { start: todayStart, end: todayEnd } = getISTTodayBounds();
+    let roleScopedAgentIds = null;
+    if (req.user.role === 'tl') {
       const tlAgents = await prisma.user.findMany({ where: { tlId: userId }, select: { id: true } });
-      const tlAgentIds = tlAgents.map(a => a.id);
-      if (agentId && tlAgentIds.includes(agentId)) {
-        todayWhere.assignedTo = agentId;
-      } else {
-        todayWhere.assignedTo = { in: tlAgentIds };
-      }
+      roleScopedAgentIds = tlAgents.map((a) => a.id);
     } else if (req.user.role === 'admin') {
-      todayWhere.adminId = userId;
-      if (agentId) {
-        todayWhere.assignedTo = agentId;
-      }
-    } else { // superadmin
-      if (adminId && adminId !== 'all') {
-        todayWhere.adminId = adminId;
-      }
-      if (agentId) {
-        todayWhere.assignedTo = agentId;
-      }
+      const orgUsers = await prisma.user.findMany({
+        where: { OR: [{ id: userId }, { adminId: userId }] },
+        select: { id: true },
+      });
+      roleScopedAgentIds = orgUsers.map((u) => u.id);
     }
 
-    const todayCallsCount = await prisma.contact.count({
-      where: todayWhere
+    const todayCallsCount = await countCallsInRange({
+      role: req.user.role,
+      userId,
+      agentId,
+      adminId,
+      agentIds: roleScopedAgentIds,
+      start: todayStart,
+      end: todayEnd,
     });
 
     const result = {
@@ -1026,6 +1223,11 @@ router.get('/stats', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
       totalAdmins,
       allLead: s.alllead || 0,
       allLeadAmount: s.allleadamount || 0,
+      convertedLeads: s.convertedleads || 0,
+      notInterestedLeads: s.notinterestedleads || 0,
+      dncLeads: s.dncleads || 0,
+      callbackLeads: s.callbackleads || 0,
+      otherLeads: s.otherleads || 0,
       todayCalls: todayCallsCount || 0
     };
     await setCache(statsCacheKey, result, 25);
@@ -1044,49 +1246,31 @@ router.get('/agent-calls-summary', verify, authorize(['superadmin', 'admin', 'tl
     const userQuery = { role: 'agent', isDeleted: false };
     if (req.user.role === 'tl') userQuery.tlId = userId;
     if (req.user.role === 'admin') userQuery.adminId = userId;
-    
-    const agents = await prisma.user.findMany({ 
-      where: userQuery,
-      select: { id: true, name: true }
-    });
-    const agentIds = agents.map(a => a.id);
 
+    const agents = await prisma.user.findMany({
+      where: userQuery,
+      select: { id: true, name: true },
+    });
+    const agentIds = agents.map((a) => a.id);
     if (agentIds.length === 0) return res.json([]);
 
-    const agentPlaceholders = agentIds.map((_, i) => `$${i + 1}`).join(',');
-    let conditions = ["is_deleted = false", `assigned_to IN (${agentPlaceholders})`, "disposed_at IS NOT NULL"];
-    let params = [...agentIds];
-    let paramCount = agentIds.length + 1;
-
-    if (fromDate && toDate) {
-      const start = new Date(fromDate);
-      const end = new Date(new Date(toDate).setHours(23, 59, 59, 999));
-      conditions.push(`disposed_at >= $${paramCount++}`);
-      params.push(start);
-      conditions.push(`disposed_at <= $${paramCount++}`);
-      params.push(end);
-    }
-
-    const queryText = `
-      SELECT 
-        assigned_to as "agentId",
-        COUNT(*)::int as "callsCount"
-      FROM contacts
-      WHERE ${conditions.join(' AND ')}
-      GROUP BY assigned_to
-    `;
-
-    const rawStats = await prisma.$queryRawUnsafe(queryText, ...params);
-    const statsMap = {};
-    rawStats.forEach(s => {
-      statsMap[s.agentId] = s.callsCount;
+    const summaryMap = await getAgentCallSummaryRows({ agentIds, fromDate, toDate });
+    const result = agents.map((a) => {
+      const entry = summaryMap.get(a.id);
+      return {
+        agentId: a.id,
+        name: a.name || 'Unknown',
+        callsCount: entry?.callsCount || 0,
+        todayCalls: entry?.todayCalls || 0,
+        breakdown: entry?.breakdown || {
+          workflow: 0,
+          contacts: 0,
+          leads: 0,
+          callbacks: 0,
+          appointments: 0,
+        },
+      };
     });
-
-    const result = agents.map(a => ({
-      agentId: a.id,
-      name: a.name || 'Unknown',
-      callsCount: statsMap[a.id] || 0
-    }));
 
     res.json(result);
   } catch (err) {
@@ -1183,9 +1367,14 @@ router.get('/queue', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), 
         where: { id: req.query.contactId, assignedTo: agentId, isDeleted: false }
       });
       if (targetContact) {
+        const isScheduledTask =
+          targetContact.disposition === 'CallBack' ||
+          targetContact.disposition === 'Appointment' ||
+          targetContact.status === 'Call Back' ||
+          targetContact.status === 'CallBack';
         const isDisposed = ['Lead', 'Invalid', 'DoNotCall', 'NotInterested', 'LanguageBarrier'].includes(targetContact.disposition) ||
                            ((targetContact.disposition === 'CallNotAnswered' || targetContact.disposition === 'HungUp') && (targetContact.queueOrder === 999999 || targetContact.rechurnCount >= 3));
-        if (!isDisposed) {
+        if (isScheduledTask || !isDisposed) {
           contact = targetContact;
         }
       }
@@ -1284,7 +1473,7 @@ router.post('/export-delete-pending', verify, authorize(['superadmin', 'admin'])
         'Contact ID': c.id,
         'Batch ID': c.batchId || '',
         'Agent Name': agent.name || 'Unknown',
-        'Created At': c.createdAt ? new Date(c.createdAt).toLocaleString('en-IN') : '',
+        'Created At': c.createdAt ? formatDateTimeIST(c.createdAt) : '',
         'Remarks': c.remarks || ''
       };
       fieldCols.forEach(col => {
@@ -1441,6 +1630,13 @@ router.get('/:id/check-callback', verify, authorize(['superadmin', 'agent', 'tl'
     if (contact && !(await canAccessContactRecord(req.user, contact))) {
       return res.status(403).json({ error: 'Access denied.' });
     }
+    const orgConfig = contact?.adminId
+      ? await resolveAdminFeatureConfigByAdminId(contact.adminId)
+      : await resolveUserFeatureConfig(req.user);
+    if (orgConfig?.behavior?.callbackPolicy === 'delete_on_call_or_workflow') {
+      return res.json({ exists: false });
+    }
+
     const existingCallback = await prisma.callback.findFirst({ where: { contactId } });
     if (existingCallback) {
       if (!contact && !(await canAccessContactRecord(req.user, existingCallback))) {
@@ -1475,17 +1671,18 @@ router.put('/:id/status', verify, authorize(['superadmin', 'agent', 'tl', 'admin
       return res.status(400).json({ error: 'Cannot change status of a successfully converted lead' });
     }
 
-    const { status, remarks, callBackDt, appointmentDt, leadAmount } = req.body;
+    const { status, remarks, callBackDt, appointmentDt, leadAmount, recordCall, callSource } = req.body;
+    const callerId = req.user._id || req.user.id;
     const update = { 
       status: status || contact.status,
       disposedAt: new Date(),
-      disposedBy: req.user._id || req.user.id
+      disposedBy: callerId,
+      lastCallAttempt: new Date(),
+      callAttempts: (contact.callAttempts || 0) + 1,
     };
 
     if (remarks !== undefined) {
-      const dateStr = new Date().toLocaleString('en-US', {
-        year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: true
-      });
+      const dateStr = formatRemarkTimestampIST(new Date());
       const updaterName = req.user.name || req.user.username || 'Staff';
       const actionLabel = status ? `Status: ${status}` : 'Status Update';
       const newRemarkEntry = `[${actionLabel} by ${updaterName} on ${dateStr}]: ${remarks}`;
@@ -1495,6 +1692,7 @@ router.put('/:id/status', verify, authorize(['superadmin', 'agent', 'tl', 'admin
     if (status === 'Call Back') {
       update.disposition = 'Lead';
       update.cbReminderSent = false;
+      update.lateNotified = false;
       update.callBackDt = callBackDt ? new Date(callBackDt) : (contact.callBackDt || new Date());
       
       await prisma.lead.updateMany({
@@ -1505,16 +1703,46 @@ router.put('/:id/status', verify, authorize(['superadmin', 'agent', 'tl', 'admin
           lastModified: new Date()
         }
       });
-      await prisma.callback.deleteMany({ where: { contactId: contact.id } });
+      const existingCb = await prisma.callback.findFirst({ where: { contactId: contact.id } });
+      if (existingCb) {
+        await prisma.callback.update({
+          where: { id: existingCb.id },
+          data: {
+            callBackDt: update.callBackDt,
+            remarks: update.remarks || remarks || 'Status updated to Call Back',
+            status: 'Call Back',
+            lastModified: new Date(),
+          }
+        });
+      } else {
+        await prisma.callback.create({
+          data: {
+            contactId: contact.id,
+            fields: contact.fields || {},
+            batchId: contact.batchId,
+            assignedTo: contact.assignedTo,
+            agentName: contact.agentName || req.user.name,
+            adminId: contact.adminId,
+            callBackDt: update.callBackDt,
+            remarks: update.remarks || remarks || 'Status updated to Call Back',
+            status: 'Call Back',
+            source: 'lead',
+          }
+        });
+      }
       
       const fields = contact.fields || {};
       const phoneNum = fields.Phone || fields.phone || fields.Mobile;
-      if (phoneNum) await consolidateCallbacks(phoneNum);
+      if (phoneNum) await consolidateCallbacks(phoneNum, contact.adminId || null);
 
     } else if (status === 'Appointment') {
       update.disposition = 'Appointment';
       update.appointmentDt = appointmentDt ? new Date(appointmentDt) : (contact.appointmentDt || new Date());
+      update.callBackDt = null;
+      update.cbReminderSent = false;
+      update.lateNotified = false;
       
+      await prisma.callback.deleteMany({ where: { contactId: contact.id } });
       await prisma.appointment.deleteMany({ where: { contactId: contact.id } });
       await prisma.appointment.create({
         data: {
@@ -1529,9 +1757,13 @@ router.put('/:id/status', verify, authorize(['superadmin', 'agent', 'tl', 'admin
       update.disposition = 'Lead';
       update.leadAmount = parseFloat(leadAmount) || contact.leadAmount || 0;
       update.conversionDate = new Date();
+      update.callBackDt = null;
+      update.cbReminderSent = false;
+      update.lateNotified = false;
       if (req.body.transactionId !== undefined) update.transactionId = req.body.transactionId;
       if (req.body.status === 'Converted') update.status = 'Converted';
 
+      await prisma.callback.deleteMany({ where: { contactId: contact.id } });
       await prisma.lead.deleteMany({ where: { contactId: contact.id } });
       await prisma.lead.create({
         data: {
@@ -1556,9 +1788,37 @@ router.put('/:id/status', verify, authorize(['superadmin', 'agent', 'tl', 'admin
             });
         });
       }
+    } else if (status) {
+      update.callBackDt = null;
+      update.cbReminderSent = false;
+      update.lateNotified = false;
+      await prisma.callback.deleteMany({ where: { contactId: contact.id } });
+      await prisma.lead.updateMany({
+        where: { contactId: contact.id },
+        data: {
+          status,
+          ...(update.remarks !== undefined ? { remarks: update.remarks } : {}),
+          lastModified: new Date(),
+        },
+      });
+      const fields = contact.fields || {};
+      const phoneNum = fields.Phone || fields.phone || fields.Mobile;
+      if (phoneNum) await cleanupAllCallbacks(phoneNum, contact.adminId || null, { excludeContactId: contact.id });
     }
 
     await prisma.contact.update({ where: { id: contact.id }, data: update });
+    if (recordCall !== false) {
+      await recordCallLog({
+        contactId: contact.id,
+        agentId: req.user.role === 'agent' ? callerId : (contact.assignedTo || callerId),
+        adminId: contact.adminId || req.user.adminId || (req.user.role === 'admin' ? callerId : null),
+        source: callSource || 'leads',
+        disposition: update.disposition || contact.disposition || 'Lead',
+        status: update.status || null,
+        remarks,
+      });
+    }
+    await invalidateCrmCaches();
     broadcast('lead_updated', {
       contactId: contact.id,
       leadId: contact.id,
@@ -1584,25 +1844,56 @@ router.post('/:id/requeue', verify, authorize(['superadmin', 'agent', 'tl', 'adm
       return res.status(403).json({ error: 'Access denied.' });
     }
 
+    const orgConfig = contact.adminId
+      ? await resolveAdminFeatureConfigByAdminId(contact.adminId)
+      : await resolveUserFeatureConfig(req.user);
+    const apptPolicy = orgConfig.behavior?.appointmentPolicy || 'default';
+    const cbPolicy = orgConfig.behavior?.callbackPolicy || 'default';
+
     const [hasAppt, hasCb] = await Promise.all([
       prisma.appointment.findFirst({ where: { contactId: contact.id } }),
       prisma.callback.findFirst({ where: { contactId: contact.id } })
     ]);
-    const isApptOrCb = hasAppt || hasCb || contact.disposition === 'Appointment' || contact.disposition === 'CallBack';
+    const isAppt = !!hasAppt || contact.disposition === 'Appointment';
+    const isCb = !!hasCb || contact.disposition === 'CallBack';
+    const isApptOrCb = isAppt || isCb;
 
-    if (isApptOrCb) {
+    const shouldDeleteAppt = isAppt && apptPolicy === 'delete_on_call_or_workflow';
+    const shouldDeleteCb = isCb && cbPolicy === 'delete_on_call_or_workflow';
+
+    const nowStr = formatRemarkTimestampIST(new Date());
+    if (isApptOrCb && !shouldDeleteAppt && !shouldDeleteCb) {
       // PRESERVE appointment/callback child state! Only set queueOrder to -10 so it appears first in calling workflow
       await prisma.contact.update({
         where: { id: contact.id },
         data: {
           queueOrder: -10,
-          remarks: contact.remarks ? `${contact.remarks} | [Opened in Workflow at ${new Date().toLocaleString()}]` : `[Opened in Workflow at ${new Date().toLocaleString()}]`
+          remarks: contact.remarks ? `${contact.remarks} | [Opened in Workflow at ${nowStr}]` : `[Opened in Workflow at ${nowStr}]`
         }
       });
+    } else if (shouldDeleteAppt || shouldDeleteCb) {
+      const clearUpdate = {
+        queueOrder: -10,
+        disposition: null,
+        remarks: contact.remarks ? `${contact.remarks} | [Moved to Workflow at ${nowStr}]` : `[Moved to Workflow at ${nowStr}]`,
+      };
+      if (shouldDeleteAppt) {
+        clearUpdate.appointmentDt = null;
+        clearUpdate.appointmentStatus = null;
+      }
+      if (shouldDeleteCb) {
+        clearUpdate.callBackDt = null;
+        clearUpdate.status = null;
+      }
+      await Promise.all([
+        prisma.contact.update({ where: { id: contact.id }, data: clearUpdate }),
+        shouldDeleteAppt ? prisma.appointment.deleteMany({ where: { contactId: contact.id } }) : Promise.resolve(),
+        shouldDeleteCb ? prisma.callback.deleteMany({ where: { contactId: contact.id } }) : Promise.resolve(),
+      ]);
     } else {
       const update = {
         disposition: null, status: null, leadAmount: null, appointmentDt: null, callBackDt: null,
-        remarks: contact.remarks ? `${contact.remarks} | [Requeued at ${new Date().toLocaleString()}]` : `[Requeued at ${new Date().toLocaleString()}]`,
+        remarks: contact.remarks ? `${contact.remarks} | [Requeued at ${nowStr}]` : `[Requeued at ${nowStr}]`,
         queueOrder: -10
       };
 
@@ -1614,12 +1905,90 @@ router.post('/:id/requeue', verify, authorize(['superadmin', 'agent', 'tl', 'adm
       ]);
     }
 
+    await invalidateCrmCaches();
     broadcast('dashboard_update');
     broadcast('contacts_updated');
 
     res.json({ success: true });
   } catch (err) {
     console.error('Requeue error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+router.post('/:id/schedule-called', verify, authorize(['superadmin', 'agent', 'tl', 'admin']), async (req, res) => {
+  try {
+    const contact = await prisma.contact.findFirst({ where: { id: req.params.id, isDeleted: false } });
+    if (!contact) return res.status(404).json({ error: 'Contact not found' });
+    if (!(await canAccessContactRecord(req.user, contact))) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    const { type = 'callback', skipLog = false } = req.body || {};
+    const orgConfig = contact.adminId
+      ? await resolveAdminFeatureConfigByAdminId(contact.adminId)
+      : await resolveUserFeatureConfig(req.user);
+    const apptPolicy = orgConfig.behavior?.appointmentPolicy || 'default';
+    const cbPolicy = orgConfig.behavior?.callbackPolicy || 'default';
+
+    const callerId = req.user._id || req.user.id;
+    const actorAgentId = req.user.role === 'agent' ? callerId : (contact.assignedTo || callerId);
+    const effectiveAdminId = contact.adminId || req.user.adminId || (req.user.role === 'admin' ? callerId : null);
+
+    let deletedRecord = false;
+    if (type === 'appointment' && apptPolicy === 'delete_on_call_or_workflow') {
+      await Promise.all([
+        prisma.appointment.deleteMany({ where: { contactId: contact.id } }),
+        prisma.contact.update({
+          where: { id: contact.id },
+          data: {
+            disposition: null,
+            appointmentDt: null,
+            appointmentStatus: null,
+            lastCallAttempt: new Date(),
+            callAttempts: (contact.callAttempts || 0) + 1,
+            disposedAt: new Date(),
+            disposedBy: callerId,
+          },
+        }),
+      ]);
+      deletedRecord = true;
+    } else if (type === 'callback' && cbPolicy === 'delete_on_call_or_workflow') {
+      await Promise.all([
+        prisma.callback.deleteMany({ where: { contactId: contact.id } }),
+        prisma.contact.update({
+          where: { id: contact.id },
+          data: {
+            disposition: null,
+            callBackDt: null,
+            status: contact.status === 'Call Back' ? null : contact.status,
+            lastCallAttempt: new Date(),
+            callAttempts: (contact.callAttempts || 0) + 1,
+            disposedAt: new Date(),
+            disposedBy: callerId,
+          },
+        }),
+      ]);
+      deletedRecord = true;
+    }
+
+    if (!skipLog) {
+      await recordCallLog({
+        contactId: contact.id,
+        agentId: actorAgentId,
+        adminId: effectiveAdminId,
+        source: type === 'appointment' ? 'appointments' : 'callbacks',
+        disposition: contact.disposition || (type === 'appointment' ? 'Appointment' : 'CallBack'),
+        remarks: `Initiated call from ${type}`,
+      });
+    }
+
+    await invalidateCrmCaches();
+    broadcast('dashboard_update');
+    broadcast('contacts_updated');
+    res.json({ success: true, deletedRecord });
+  } catch (err) {
+    console.error('Schedule called error:', err);
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -1631,10 +2000,14 @@ router.post('/bulk-requeue', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       return res.status(400).json({ error: 'No IDs provided' });
     }
 
-    const nowStr = new Date().toLocaleString();
+    const orgConfig = await resolveUserFeatureConfig(req.user);
+    const apptPolicy = orgConfig.behavior?.appointmentPolicy || 'default';
+    const cbPolicy = orgConfig.behavior?.callbackPolicy || 'default';
+
+    const nowStr = formatRemarkTimestampIST(new Date());
     const remarkToAppend = ` | [Requeued at ${nowStr}]`;
 
-    // Only set queue_order = -10 for appointment/callback contacts, without wiping their disposition or child records!
+    // Determine which appointment/callback contacts should be deleted vs preserved
     const apptCbContacts = await prisma.contact.findMany({
       where: {
         id: { in: ids },
@@ -1643,22 +2016,59 @@ router.post('/bulk-requeue', verify, authorize(['superadmin', 'agent', 'tl', 'ad
           { disposition: 'CallBack' }
         ]
       },
-      select: { id: true }
+      select: { id: true, disposition: true }
     });
-    const apptCbIds = new Set(apptCbContacts.map(c => c.id));
-    const nonApptCbIds = ids.filter(id => !apptCbIds.has(id));
+    const preserveIds = [];
+    const deleteApptIds = [];
+    const deleteCbIds = [];
 
-    if (apptCbIds.size > 0) {
-      const arr = Array.from(apptCbIds);
-      const placeholders = arr.map((_, i) => `$${i + 1}`).join(', ');
+    for (const c of apptCbContacts) {
+      if (c.disposition === 'Appointment') {
+        if (apptPolicy === 'delete_on_call_or_workflow') deleteApptIds.push(c.id);
+        else preserveIds.push(c.id);
+      } else if (c.disposition === 'CallBack') {
+        if (cbPolicy === 'delete_on_call_or_workflow') deleteCbIds.push(c.id);
+        else preserveIds.push(c.id);
+      }
+    }
+
+    const handledIds = new Set(apptCbContacts.map(c => c.id));
+    const nonApptCbIds = ids.filter(id => !handledIds.has(id));
+
+    if (preserveIds.length > 0) {
+      const placeholders = preserveIds.map((_, i) => `$${i + 1}`).join(', ');
       await prisma.$executeRawUnsafe(
         `UPDATE contacts 
          SET queue_order = -10,
-             remarks = COALESCE(remarks, '') || $${arr.length + 1}
+             remarks = COALESCE(remarks, '') || $${preserveIds.length + 1}
          WHERE _id IN (${placeholders})`,
-        ...arr,
+        ...preserveIds,
         remarkToAppend
       );
+    }
+
+    if (deleteApptIds.length > 0) {
+      const ph = deleteApptIds.map((_, i) => `$${i + 1}`).join(', ');
+      await Promise.all([
+        prisma.$executeRawUnsafe(
+          `UPDATE contacts SET disposition = NULL, appointment_dt = NULL, appointment_status = NULL, queue_order = -10, remarks = COALESCE(remarks, '') || $${deleteApptIds.length + 1} WHERE _id IN (${ph})`,
+          ...deleteApptIds,
+          remarkToAppend
+        ),
+        prisma.appointment.deleteMany({ where: { contactId: { in: deleteApptIds } } }),
+      ]);
+    }
+
+    if (deleteCbIds.length > 0) {
+      const ph = deleteCbIds.map((_, i) => `$${i + 1}`).join(', ');
+      await Promise.all([
+        prisma.$executeRawUnsafe(
+          `UPDATE contacts SET disposition = NULL, status = NULL, call_back_dt = NULL, queue_order = -10, remarks = COALESCE(remarks, '') || $${deleteCbIds.length + 1} WHERE _id IN (${ph})`,
+          ...deleteCbIds,
+          remarkToAppend
+        ),
+        prisma.callback.deleteMany({ where: { contactId: { in: deleteCbIds } } }),
+      ]);
     }
 
     if (nonApptCbIds.length > 0) {
@@ -1684,6 +2094,7 @@ router.post('/bulk-requeue', verify, authorize(['superadmin', 'agent', 'tl', 'ad
       ]);
     }
 
+    await invalidateCrmCaches();
     broadcast('dashboard_update');
     broadcast('contacts_updated');
 
@@ -1893,15 +2304,15 @@ router.get('/customer-360/:phone', verify, authorize(['superadmin', 'agent', 'tl
 
       if (requeueRegex.test(remarkStr)) {
         const [_, name, date] = remarkStr.match(requeueRegex);
-        return { type: 'requeue', label: 'Requeued', agent: name, date: new Date(date), content: 'Contact was returned to the active calling queue.' };
+        return { type: 'requeue', label: 'Requeued', agent: name, date: parseRemarkDateIST(date), content: 'Contact was returned to the active calling queue.' };
       }
       if (requeuedAtRegex.test(remarkStr)) {
         const [_, date] = remarkStr.match(requeuedAtRegex);
-        return { type: 'requeue', label: 'Requeued', date: new Date(date), content: 'Contact was returned to the active calling queue.' };
+        return { type: 'requeue', label: 'Requeued', date: parseRemarkDateIST(date), content: 'Contact was returned to the active calling queue.' };
       }
       if (standardRegex.test(remarkStr)) {
         const [_, disposal, agent, date, content] = remarkStr.match(standardRegex);
-        return { type: 'disposal', label: disposal, agent, date: new Date(date), content };
+        return { type: 'disposal', label: disposal, agent, date: parseRemarkDateIST(date), content };
       }
       if (cbRegex.test(remarkStr)) {
         const [_, content] = remarkStr.match(cbRegex);
@@ -1953,14 +2364,14 @@ router.get('/customer-360/:phone', verify, authorize(['superadmin', 'agent', 'tl
 
     matchingCallbacks.forEach(cb => {
       const agentName = cb.agentName || userMap[cb.assignedTo] || 'Agent';
-      const callbackDate = cb.callBackDt ? new Date(cb.callBackDt).toLocaleString() : 'N/A';
+      const callbackDate = cb.callBackDt ? formatDateTimeIST(cb.callBackDt) : 'N/A';
       const entryText = `[Callback Scheduled by ${agentName} for ${callbackDate}]: ${cb.remarks || ''}`;
       addRemarkToTimeline(entryText, cb.createdAt);
     });
 
     matchingAppointments.forEach(appt => {
       const agentName = appt.agentName || userMap[appt.assignedTo] || 'Agent';
-      const apptDate = appt.appointmentDt ? new Date(appt.appointmentDt).toLocaleString() : 'N/A';
+      const apptDate = appt.appointmentDt ? formatDateTimeIST(appt.appointmentDt) : 'N/A';
       const entryText = `[Appointment Scheduled by ${agentName} for ${apptDate}]: ${appt.remarks || ''}`;
       addRemarkToTimeline(entryText, appt.createdAt);
     });

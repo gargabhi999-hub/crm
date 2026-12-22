@@ -2,6 +2,7 @@ const Imap = require('imap');
 const { simpleParser } = require('mailparser');
 const { prisma } = require('./db');
 const { decryptSecret } = require('./passwordService');
+const { formatDateTimeIST } = require('./timeUtils');
 
 function stripQuotedText(text) {
   if (!text) return '';
@@ -124,11 +125,12 @@ async function processAdminInbox(admin) {
                     let replySnippet = '';
 
                     // 3. Format Reply Snippet (Preserve internal transactionId/UTR intact)
+                    const replyTimeStr = formatDateTimeIST(new Date());
                     if (extractedTxId) {
-                      replySnippet = `[Charity Confirmation Email - Detected UTR: ${extractedTxId}] (Reply from ${from} on ${new Date().toLocaleString()}): "${cleanBody}" [MsgID: ${messageId}]\n\n`;
+                      replySnippet = `[Charity Confirmation Email - Detected UTR: ${extractedTxId}] (Reply from ${from} on ${replyTimeStr}): "${cleanBody}" [MsgID: ${messageId}]\n\n`;
                       console.log(`[Email Reply Worker] Detected charity confirmation email for contact ${contactId} with UTR: ${extractedTxId}. Preserving internal transaction ID.`);
                     } else {
-                      replySnippet = `[Charity Email Reply] (Reply from ${from} on ${new Date().toLocaleString()}): "${cleanBody}" [MsgID: ${messageId}]\n\n`;
+                      replySnippet = `[Charity Email Reply] (Reply from ${from} on ${replyTimeStr}): "${cleanBody}" [MsgID: ${messageId}]\n\n`;
                     }
 
                     // 4. Update Remarks for both Contact and Lead

@@ -3,11 +3,36 @@ const router = express.Router();
 const { prisma } = require('../shared/db');
 const { verify, authorize } = require('../shared/authMiddleware');
 const { broadcast } = require('../shared/notificationClient');
+const { getISTDateRangeBounds } = require('../shared/timeUtils');
+
+function normalizePlatform(raw) {
+  if (!raw) return null;
+  const val = String(raw).trim().toLowerCase();
+  if (val === 'app' || val === 'mobile' || val === 'android' || val === 'ios') return 'app';
+  if (val === 'website' || val === 'web' || val === 'browser') return 'website';
+  return null;
+}
+
+function resolveLoginPlatform(req) {
+  const explicit = normalizePlatform(req.body?.platform || req.headers['x-client-platform']);
+  if (explicit) return explicit;
+
+  const ua = String(req.headers['user-agent'] || '').toLowerCase();
+  const hasBrowserOrigin = Boolean(req.headers.origin || req.headers.referer || req.headers['sec-fetch-mode'] || req.headers['sec-ch-ua']);
+  if (/okhttp|dalvik|cfnetwork|expo|reactnative|react-native/.test(ua) && !hasBrowserOrigin) {
+    return 'app';
+  }
+  if (hasBrowserOrigin || /mozilla|chrome|safari|firefox|edg/.test(ua)) {
+    return 'website';
+  }
+  return null;
+}
 
 // Initialize or resume session
 router.post('/session-init', verify, async (req, res) => {
   try {
     const userId = req.user._id || req.user.id;
+    const detectedPlatform = resolveLoginPlatform(req);
     
     // Find active log for today/session
     let activeLog = await prisma.agentWorkLog.findFirst({
@@ -22,15 +47,19 @@ router.post('/session-init', verify, async (req, res) => {
         data: {
           userId: userId,
           loginAt: new Date(),
-          lastActiveAt: new Date()
+          lastActiveAt: new Date(),
+          ...(detectedPlatform ? { platform: detectedPlatform } : {}),
         }
       });
-      console.log(`🔑 Started new work session for user: ${userId}`);
+      console.log(`🔑 Started new work session for user: ${userId} (${detectedPlatform || 'unknown'})`);
     } else {
-      // Update activity timestamp
+      // Update activity timestamp (and fill/refresh platform if detected)
       activeLog = await prisma.agentWorkLog.update({
         where: { id: activeLog.id },
-        data: { lastActiveAt: new Date() }
+        data: {
+          lastActiveAt: new Date(),
+          ...(detectedPlatform && activeLog.platform !== detectedPlatform ? { platform: detectedPlatform } : {}),
+        }
       });
     }
 
@@ -215,8 +244,15 @@ router.post('/logout', verify, async (req, res) => {
 // Fetch all logs (Superadmin, Admin, or TL scoped)
 router.get('/admin-logs', verify, authorize(['admin', 'superadmin', 'tl']), async (req, res) => {
   try {
-    const { agentId, adminId, startDate, endDate } = req.query;
+    const { agentId, adminId, startDate, endDate, platform } = req.query;
     let whereClause = {};
+
+    if (req.user.role === 'superadmin') {
+      const normalizedPlat = normalizePlatform(platform);
+      if (normalizedPlat) {
+        whereClause.platform = normalizedPlat;
+      }
+    }
 
     if (req.user.role === 'admin') {
       whereClause.user = {
@@ -241,13 +277,12 @@ router.get('/admin-logs', verify, authorize(['admin', 'superadmin', 'tl']), asyn
     }
 
     if (startDate || endDate) {
+      const { start, end } = getISTDateRangeBounds(startDate, endDate);
       whereClause.loginAt = {};
-      if (startDate) {
-        whereClause.loginAt.gte = new Date(startDate);
+      if (start) {
+        whereClause.loginAt.gte = start;
       }
-      if (endDate) {
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
+      if (end) {
         whereClause.loginAt.lte = end;
       }
     }
@@ -299,7 +334,8 @@ router.get('/admin-logs', verify, authorize(['admin', 'superadmin', 'tl']), asyn
       teaDuration: log.teaDuration,
       activeBreakType: log.activeBreakType,
       activeBreakStart: log.activeBreakStart,
-      totalWorkTime: log.totalWorkTime
+      totalWorkTime: log.totalWorkTime,
+      ...(req.user.role === 'superadmin' ? { platform: log.platform || null } : {}),
     }));
 
     res.json(result);

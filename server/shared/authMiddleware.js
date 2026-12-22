@@ -10,6 +10,7 @@ const {
   getJwtSecret,
 } = require('./tokenService');
 const { sanitizeUser } = require('./validation');
+const { resolveUserFeatureConfig } = require('./adminConfig');
 
 function extractBearerToken(req) {
   const header = req.header('Authorization');
@@ -38,6 +39,7 @@ async function loadAuthenticatedUser(decoded) {
       tlId: true,
       adminId: true,
       receiverMail: true,
+      featureConfig: true,
       active: true,
       isDeleted: true,
       tokenVersion: true,
@@ -59,6 +61,7 @@ async function loadAuthenticatedUser(decoded) {
     return { error: 'Session has been revoked. Please log in again.', status: 401 };
   }
 
+  user.featureConfig = await resolveUserFeatureConfig(user);
   return { user };
 }
 
@@ -93,6 +96,7 @@ async function verify(req, res, next) {
       adminId: user.adminId,
       receiverMail: user.receiverMail,
       tokenVersion: user.tokenVersion,
+      featureConfig: user.featureConfig,
     };
 
     return next();

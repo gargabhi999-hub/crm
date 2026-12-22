@@ -3,6 +3,7 @@ import { Plus, Calendar, MessageSquare, CreditCard, RotateCw, User, Phone, Mail,
 import api from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import RightDrawer from './RightDrawer';
+import { getISTDateTimeLocalValue, parseISTDateTimeLocalToISO } from '../utils/dateTime';
 
 const CreateLeadModal = ({ onClose, onSave, submitting }) => {
   const { user } = useAuth();
@@ -18,7 +19,7 @@ const CreateLeadModal = ({ onClose, onSave, submitting }) => {
     remarks: '',
     transactionId: '',
     callBackDt: '',
-    createdAt: new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
+    createdAt: getISTDateTimeLocalValue(),
     assignedTo: user?._id || user?.id || ''
   });
 
@@ -53,12 +54,12 @@ const CreateLeadModal = ({ onClose, onSave, submitting }) => {
     
     const payload = { ...formData };
     
-    // Convert dates to proper ISO formats
+    // Convert dates to proper ISO formats (IST +05:30)
     if (payload.createdAt) {
-      payload.createdAt = new Date(payload.createdAt).toISOString();
+      payload.createdAt = parseISTDateTimeLocalToISO(payload.createdAt);
     }
     if (payload.status === 'Call Back' && payload.callBackDt) {
-      payload.callBackDt = new Date(payload.callBackDt).toISOString();
+      payload.callBackDt = parseISTDateTimeLocalToISO(payload.callBackDt);
     }
 
     onSave(payload);

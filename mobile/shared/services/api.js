@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import axios from 'axios';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
@@ -140,6 +141,9 @@ export function getRefreshToken() {
 const api = axios.create({
   baseURL: getApiBaseUrl(),
   timeout: 20000,
+  headers: {
+    'X-Client-Platform': Platform.OS === 'web' ? 'website' : 'app',
+  },
 });
 
 const GET_CACHE_TTL_MS = 8000;

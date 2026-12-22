@@ -3,29 +3,32 @@ import { View, Text, TouchableOpacity, Platform, Modal, StyleSheet } from 'react
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { COLORS } from '../theme';
 import { Calendar, X } from 'lucide-react-native';
+import { CRM_TIMEZONE, formatDateOnly, formatDateTime, getISTYmd } from './UI';
 
 function formatDisplay(val, mode) {
   if (!val) return '';
   const d = new Date(val);
   if (isNaN(d.getTime())) return String(val);
   if (mode === 'date') {
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    return formatDateOnly(d);
   }
-  return d.toLocaleString([], {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  try {
+    return d.toLocaleString('en-IN', {
+      timeZone: CRM_TIMEZONE,
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+  } catch {
+    return formatDateTime(d);
+  }
 }
 
 function toYmd(d) {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return getISTYmd(d);
 }
 
 const DateTimeField = ({

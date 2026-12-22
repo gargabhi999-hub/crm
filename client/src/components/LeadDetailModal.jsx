@@ -8,29 +8,13 @@ import {
 } from 'lucide-react';
 import api from '../utils/api';
 import WhatsAppIcon from './WhatsAppIcon';
+import { openWhatsAppWithTemplate } from '../utils/whatsapp';
+import { formatDateOnlyIST, formatDateTimeIST } from '../utils/dateTime';
 import './LeadDetailModal.css';
 
-const formatSafeDateTime = (val) => {
-  if (!val) return 'N/A';
-  try {
-    const d = new Date(val);
-    return isNaN(d.getTime()) 
-      ? 'N/A' 
-      : d.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
-  } catch (e) {
-    return 'N/A';
-  }
-};
+const formatSafeDateTime = (val) => formatDateTimeIST(val);
 
-const formatSafeDate = (val) => {
-  if (!val) return 'N/A';
-  try {
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
-  } catch (e) {
-    return 'N/A';
-  }
-};
+const formatSafeDate = (val) => formatDateOnlyIST(val);
 
 const LeadDetailModal = ({
   lead,
@@ -341,16 +325,15 @@ const LeadDetailModal = ({
           <div className="lead-detail-actions-group">
             {/* WhatsApp Button */}
             {cleanPhone && (
-              <a
-                href={`https://wa.me/${cleanPhone}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => openWhatsAppWithTemplate({ phone: displayPhone, name, amount: effAmount, fields: f })}
                 className="lead-action-pill-btn btn-whatsapp"
                 title={`Chat with ${name} on WhatsApp`}
               >
                 <WhatsAppIcon size={15} fill="#ffffff" />
                 <span>WhatsApp</span>
-              </a>
+              </button>
             )}
 
             {/* Call Customer Button */}

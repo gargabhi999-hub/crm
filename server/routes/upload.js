@@ -6,6 +6,10 @@ const { prisma } = require('../shared/db');
 const { authorize, verify } = require('../shared/authMiddleware');
 const { normalizePhone } = require('../shared/callbackUtils');
 const { broadcast } = require('../shared/notificationClient');
+const { getISTYmd, parseRemarkDateIST } = require('../shared/timeUtils');
+const { requireFeature } = require('../shared/adminConfig');
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -29,7 +33,7 @@ function parseRecordDate(val) {
       const d = new Date(val);
       return isNaN(d.getTime()) ? null : d;
     }
-    const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+    const d = new Date(Math.round((val - 25569) * 86400 * 1000) - IST_OFFSET_MS);
     return isNaN(d.getTime()) ? null : d;
   }
   if (typeof val === 'string') {
@@ -42,7 +46,7 @@ function parseRecordDate(val) {
         const d = new Date(num);
         if (!isNaN(d.getTime())) return d;
       } else if (num > 10000 && num < 100000) {
-        const d = new Date(Math.round((num - 25569) * 86400 * 1000));
+        const d = new Date(Math.round((num - 25569) * 86400 * 1000) - IST_OFFSET_MS);
         if (!isNaN(d.getTime())) return d;
       }
     }
@@ -55,9 +59,22 @@ function parseRecordDate(val) {
       const hour = dmyMatch[4] ? parseInt(dmyMatch[4], 10) : 0;
       const min = dmyMatch[5] ? parseInt(dmyMatch[5], 10) : 0;
       const sec = dmyMatch[6] ? parseInt(dmyMatch[6], 10) : 0;
-      const d = new Date(year, month, day, hour, min, sec);
+      const d = new Date(Date.UTC(year, month, day, hour, min, sec) - IST_OFFSET_MS);
       if (!isNaN(d.getTime())) return d;
     }
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const d = new Date(`${s}T00:00:00.000+05:30`);
+      if (!isNaN(d.getTime())) return d;
+    }
+
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(s)) {
+      const d = new Date(`${s.replace(' ', 'T')}+05:30`);
+      if (!isNaN(d.getTime())) return d;
+    }
+
+    const parsedIst = parseRemarkDateIST(s);
+    if (parsedIst) return parsedIst;
 
     const standard = new Date(s);
     if (!isNaN(standard.getTime())) return standard;
@@ -94,7 +111,7 @@ function findRowDate(row) {
   return null;
 }
 
-router.post('/', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), upload.single('file'), async (req, res) => {
+router.post('/', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), requireFeature('dataImport'), upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
     const { agentId, batchName, isLeadUpload } = req.body;
@@ -277,7 +294,7 @@ router.post('/', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), uplo
     await prisma.batch.create({
       data: {
         id: batchId,
-        name: batchName || `Upload - ${new Date().toLocaleDateString()}`,
+        name: batchName || `Upload - ${getISTYmd()}`,
         adminId: batchAdminId,
         contactCount: totalUploaded,
         status: 'uploaded'

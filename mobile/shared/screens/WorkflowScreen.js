@@ -9,6 +9,7 @@ import {
   RefreshControl,
   ActivityIndicator,
   Image,
+  AppState,
   StyleSheet,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -34,6 +35,7 @@ import {
 import DateTimeField from '../components/DateTimeField';
 import { KeyboardSafeScrollView } from '../components/KeyboardSafe';
 import { pickAndExtractReceipt } from '../components/ReceiptModals';
+import CallDispositionModal from '../components/CallDispositionModal';
 import {
   PhoneCall,
   MessageCircle,
@@ -111,6 +113,33 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
   const [copiedKey, setCopiedKey] = useState(null);
   const [toast, setToast] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [requiredCallContact, setRequiredCallContact] = useState(null);
+  const pendingDialRef = useRef(false);
+
+  const cbPolicy = user?.featureConfig?.behavior?.callbackPolicy || 'default';
+  const apptPolicy = user?.featureConfig?.behavior?.appointmentPolicy || 'default';
+  const isRequiredWorkflowCall =
+    user?.role === 'agent' &&
+    (cbPolicy === 'delete_on_call_or_workflow' || apptPolicy === 'delete_on_call_or_workflow');
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && pendingDialRef.current && queueRef.current?.contact) {
+        pendingDialRef.current = false;
+        setRequiredCallContact(queueRef.current.contact);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const handleWorkflowDial = async (phone) => {
+    recordActivity();
+    if (isRequiredWorkflowCall && queueRef.current?.contact) {
+      pendingDialRef.current = true;
+      setRequiredCallContact(queueRef.current.contact);
+    }
+    await openDialer(phone);
+  };
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -304,8 +333,8 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
 
     setSubmitting(true);
     try {
-      // Check for existing callback if disposition is CallBack (matches web Workflow.jsx)
-      if (payload.disposition === 'CallBack') {
+      // Check for existing callback if disposition is CallBack (skip prompt in delete_on_call_or_workflow mode)
+      if (payload.disposition === 'CallBack' && cbPolicy !== 'delete_on_call_or_workflow') {
         const checkRes = await api.get(`/contacts/${cid}/check-callback`);
         if (checkRes.data?.exists && checkRes.data?.callback) {
           const existing = checkRes.data.callback;
@@ -625,10 +654,7 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
               {/* Prominent Call & WhatsApp Actions */}
               <View style={styles.callActionsRow}>
                 <TouchableOpacity
-                  onPress={() => {
-                    recordActivity();
-                    openDialer(contactPhone);
-                  }}
+                  onPress={() => handleWorkflowDial(contactPhone)}
                   style={[styles.nativeActionBtn, { backgroundColor: COLORS.success }]}
                 >
                   <PhoneCall size={18} color="#ffffff" />
@@ -638,7 +664,7 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
                 <TouchableOpacity
                   onPress={() => {
                     recordActivity();
-                    openWhatsApp(contactPhone);
+                    openWhatsApp(contactPhone, { name: contactName, fields });
                   }}
                   style={[styles.nativeActionBtn, { backgroundColor: '#16a34a' }]}
                 >
@@ -667,10 +693,10 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
                       <Text style={styles.fieldVal}>{strVal}</Text>
                       {isPhone && strVal !== '—' && (
                         <View style={styles.inlinePhoneBtns}>
-                          <TouchableOpacity onPress={() => openDialer(strVal)} style={styles.miniPhoneIcon}>
+                          <TouchableOpacity onPress={() => handleWorkflowDial(strVal)} style={styles.miniPhoneIcon}>
                             <PhoneCall size={12} color={COLORS.primary} />
                           </TouchableOpacity>
-                          <TouchableOpacity onPress={() => openWhatsApp(strVal)} style={[styles.miniPhoneIcon, { backgroundColor: 'rgba(22,163,74,0.12)' }]}>
+                          <TouchableOpacity onPress={() => openWhatsApp(strVal, { name: contactName, fields })} style={[styles.miniPhoneIcon, { backgroundColor: 'rgba(22,163,74,0.12)' }]}>
                             <MessageCircle size={12} color="#16a34a" />
                           </TouchableOpacity>
                         </View>
@@ -976,6 +1002,25 @@ const WorkflowScreen = ({ targetContactId, onClearTargetContact }) => {
           </>
         )}
       </KeyboardSafeScrollView>
+
+      <CallDispositionModal
+        visible={!!requiredCallContact}
+        contact={requiredCallContact}
+        required={true}
+        callSource={
+          queueData?.type === 'callback_due'
+            ? 'callbacks'
+            : queueData?.type === 'appointment'
+            ? 'appointments'
+            : 'workflow'
+        }
+        onClose={() => {}}
+        onDisposed={async () => {
+          pendingDialRef.current = false;
+          setRequiredCallContact(null);
+          await finishDisposeSuccess('Disposition saved! Loading next contact.');
+        }}
+      />
     </View>
   );
 };

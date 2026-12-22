@@ -91,7 +91,7 @@ const SuperAdminDashboard = () => {
   useEffect(() => {
     fetchData();
     if (!socket) return;
-    const events = ['contacts_updated', 'contact_disposed', 'lead_disposed', 'dashboard_update', 'batch_uploaded', 'users_updated', 'appointment_scheduled', 'appointment_cancelled'];
+    const events = ['contacts_updated', 'contact_disposed', 'lead_disposed', 'lead_created', 'lead_updated', 'dashboard_update', 'batch_uploaded', 'users_updated', 'appointment_scheduled', 'appointment_cancelled'];
     const handler = () => fetchData(true);
     events.forEach(e => socket.on(e, handler));
     return () => events.forEach(e => socket.off(e, handler));
@@ -127,8 +127,12 @@ const SuperAdminDashboard = () => {
   const revenueCards = stats ? [
     { title: 'Total Leads', value: stats.allLead || 0, subtext: 'All acquired leads', icon: Star, accent: '#3b82f6' },
     { title: 'Total Revenue', value: `₹${(stats.allLeadAmount || 0).toLocaleString()}`, subtext: 'Expected lead value', icon: TrendingUp, accent: '#0ea5e9' },
-    { title: 'Converted Leads', value: stats.lead || 0, subtext: 'Successfully closed', icon: Star, accent: '#10b981', glow: true },
+    { title: 'Converted Leads', value: stats.convertedLeads ?? stats.lead ?? 0, subtext: 'Successfully closed', icon: Star, accent: '#10b981', glow: true },
     { title: 'Converted Revenue', value: `₹${(stats.totalLeadValue || 0).toLocaleString()}`, subtext: 'Aggregate lead value', icon: TrendingUp, accent: '#8b5cf6', glow: true },
+    { title: 'Not Interested Leads', value: stats.notInterestedLeads || 0, subtext: 'Declined lead offers', icon: XCircle, accent: '#ef4444' },
+    { title: 'DNC Leads', value: stats.dncLeads || 0, subtext: 'DNC / DND leads', icon: XCircle, accent: '#64748b' },
+    { title: 'Callback Leads', value: stats.callbackLeads || 0, subtext: 'Lead follow-up required', icon: PhoneCall, accent: '#06b6d4' },
+    { title: 'Other Leads', value: stats.otherLeads || 0, subtext: 'Others / pending status', icon: Clock, accent: '#a855f7' },
   ] : [];
 
   // Data for chart
@@ -164,7 +168,7 @@ const SuperAdminDashboard = () => {
 
           <div className="sa-section-title" style={{ marginTop: 32 }}>Revenue & Conversions</div>
           <div className="sa-grid-4">
-            {Array.from({ length: 4 }).map((_, i) => <SuperSkeleton key={`rev-${i}`} />)}
+            {Array.from({ length: 8 }).map((_, i) => <SuperSkeleton key={`rev-${i}`} />)}
           </div>
 
           <div className="sa-bento-layout" style={{ marginTop: 32 }}>

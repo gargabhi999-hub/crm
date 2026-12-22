@@ -29,6 +29,8 @@ import AgentLogsScreen from '../shared/screens/AgentLogsScreen';
 import UploadScreen from '../shared/screens/UploadScreen';
 import ReportsScreen from '../shared/screens/ReportsScreen';
 import ProfileScreen from '../shared/screens/ProfileScreen';
+import WhatsappTemplatesScreen from '../shared/screens/WhatsappTemplatesScreen';
+import WhatsAppTemplatePickerModal from '../shared/components/WhatsAppTemplatePickerModal';
 import {
   LayoutDashboard,
   Users,
@@ -39,6 +41,7 @@ import {
   UploadCloud,
   BarChart2,
   UserCircle,
+  MessageCircle,
 } from 'lucide-react-native';
 
 const Tab = createBottomTabNavigator();
@@ -49,8 +52,8 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const PIPELINE_LABELS = { leads: 'Leads', contacts: 'Contacts', schedule: 'Schedule' };
 const PIPELINE_KEYS = { leads: 'Leads', contacts: 'Contacts', schedule: 'Schedule' };
-const OPS_LABELS = { logs: 'Agent Logs', upload: 'Data Import' };
-const OPS_KEYS = { logs: 'Logs', upload: 'Upload' };
+const OPS_LABELS = { logs: 'Agent Logs', upload: 'Data Import', templates: 'WhatsApp Templates' };
+const OPS_KEYS = { logs: 'Logs', upload: 'Upload', templates: 'Templates' };
 
 const AdminPipelineHub = ({ activeSubTab, onSubTabChange }) => {
   const [subTab, setSubTab] = useState(activeSubTab || 'leads');
@@ -114,23 +117,30 @@ const AdminOpsHub = ({ activeSubTab, onSubTabChange }) => {
           style={[styles.subTabBtn, subTab === 'logs' && styles.subTabActive]}
         >
           <Activity size={14} color={subTab === 'logs' ? '#fff' : COLORS.textSecondary} />
-          <Text style={[styles.subTabTxt, subTab === 'logs' && styles.subTabTxtActive]}>Agent Logs</Text>
+          <Text style={[styles.subTabTxt, subTab === 'logs' && styles.subTabTxtActive]}>Logs</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => handleSelect('upload')}
           style={[styles.subTabBtn, subTab === 'upload' && styles.subTabActive]}
         >
           <UploadCloud size={14} color={subTab === 'upload' ? '#fff' : COLORS.textSecondary} />
-          <Text style={[styles.subTabTxt, subTab === 'upload' && styles.subTabTxtActive]}>Data Import</Text>
+          <Text style={[styles.subTabTxt, subTab === 'upload' && styles.subTabTxtActive]}>Import</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => handleSelect('templates')}
+          style={[styles.subTabBtn, subTab === 'templates' && styles.subTabActive]}
+        >
+          <MessageCircle size={14} color={subTab === 'templates' ? '#fff' : COLORS.textSecondary} />
+          <Text style={[styles.subTabTxt, subTab === 'templates' && styles.subTabTxtActive]}>WA Templates</Text>
         </TouchableOpacity>
       </View>
-      {subTab === 'logs' ? <AgentLogsScreen /> : <UploadScreen />}
+      {subTab === 'logs' ? <AgentLogsScreen /> : subTab === 'upload' ? <UploadScreen /> : <WhatsappTemplatesScreen />}
     </View>
   );
 };
 
 const AdminShell = () => {
-  const { user, logout, recordActivity } = useAuth();
+  const { user, logout, recordActivity, refreshUser, hasFeature } = useAuth();
   const { socket } = useSocket();
   const insets = useSafeAreaInsets();
 
@@ -269,6 +279,13 @@ const AdminShell = () => {
         notifyPhone: true,
       });
 
+    const onConfigUpdated = (payload) => {
+      const myAdminId = user?.role === 'admin' ? (user._id || user.id) : user?.adminId;
+      if (!payload?.adminId || payload.adminId === myAdminId) {
+        refreshUser();
+      }
+    };
+
     socket.on('batch_uploaded', onBatch);
     socket.on('lead_created', onLeadCreated);
     socket.on('lead_disposed', onLeadUpdated);
@@ -276,6 +293,7 @@ const AdminShell = () => {
     socket.on('contact_disposed', onContactDisposed);
     socket.on('agent_status_changed', onAgentStatus);
     socket.on('staff_login', onStaffLogin);
+    socket.on('feature_config_updated', onConfigUpdated);
     return () => {
       socket.off('batch_uploaded', onBatch);
       socket.off('lead_created', onLeadCreated);
@@ -284,20 +302,22 @@ const AdminShell = () => {
       socket.off('contact_disposed', onContactDisposed);
       socket.off('agent_status_changed', onAgentStatus);
       socket.off('staff_login', onStaffLogin);
+      socket.off('feature_config_updated', onConfigUpdated);
     };
-  }, [socket]);
+  }, [socket, user, refreshUser]);
 
   const drawerItems = [
     { key: 'Dashboard', route: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { key: 'Users', route: 'Users', label: 'User Management', icon: Users },
-    { key: 'Leads', route: 'Pipeline', subTab: 'leads', label: 'Leads', icon: Star },
-    { key: 'Contacts', route: 'Pipeline', subTab: 'contacts', label: 'Contacts', icon: Database },
-    { key: 'Schedule', route: 'Pipeline', subTab: 'schedule', label: 'Schedule', icon: Calendar },
-    { key: 'Logs', route: 'Ops', subTab: 'logs', label: 'Agent Logs', icon: Activity },
-    { key: 'Upload', route: 'Ops', subTab: 'upload', label: 'Data Import', icon: UploadCloud },
-    { key: 'Reports', route: 'Reports', label: 'Reports & Export', icon: BarChart2 },
+    { key: 'Users', route: 'Users', label: 'User Management', icon: Users, featureKey: 'userManagement' },
+    { key: 'Leads', route: 'Pipeline', subTab: 'leads', label: 'Leads', icon: Star, featureKey: 'leadTracking' },
+    { key: 'Contacts', route: 'Pipeline', subTab: 'contacts', label: 'Contacts', icon: Database, featureKey: 'allContacts' },
+    { key: 'Schedule', route: 'Pipeline', subTab: 'schedule', label: 'Schedule', icon: Calendar, featureKey: 'appointments' },
+    { key: 'Logs', route: 'Ops', subTab: 'logs', label: 'Agent Logs', icon: Activity, featureKey: 'agentLogs' },
+    { key: 'Upload', route: 'Ops', subTab: 'upload', label: 'Data Import', icon: UploadCloud, featureKey: 'dataImport' },
+    { key: 'Templates', route: 'Ops', subTab: 'templates', label: 'WhatsApp Templates', icon: MessageCircle, featureKey: 'whatsappTemplates' },
+    { key: 'Reports', route: 'Reports', label: 'Reports & Export', icon: BarChart2, featureKey: 'reports' },
     { key: 'Profile', route: 'Profile', label: 'My Profile & Stats', icon: UserCircle },
-  ];
+  ].filter((item) => user?.role === 'superadmin' || !item.featureKey || hasFeature(item.featureKey));
 
   const bottomPadding = Math.max(insets.bottom, 10);
 
@@ -482,6 +502,8 @@ const AdminShell = () => {
           setNotifPerm(res);
         }}
       />
+
+      <WhatsAppTemplatePickerModal />
     </SafeAreaView>
   );
 };

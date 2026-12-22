@@ -29,24 +29,72 @@ export function formatCurrency(amount) {
   return `₹${num.toLocaleString('en-IN')}`;
 }
 
+export const CRM_TIMEZONE = 'Asia/Kolkata';
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function toISTShiftedDate(d) {
+  return new Date(d.getTime() + IST_OFFSET_MS);
+}
+
+export function getISTYmd(val = new Date()) {
+  const d = val instanceof Date ? val : new Date(val);
+  const safe = isNaN(d.getTime()) ? new Date() : d;
+  try {
+    const out = safe.toLocaleDateString('en-CA', { timeZone: CRM_TIMEZONE });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(out)) return out;
+  } catch {
+    // Fallback below
+  }
+  const shifted = toISTShiftedDate(safe);
+  const yyyy = shifted.getUTCFullYear();
+  const mm = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 export function formatDateTime(val) {
   if (!val) return '—';
   const d = new Date(val);
   if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString([], {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  try {
+    return d.toLocaleString('en-IN', {
+      timeZone: CRM_TIMEZONE,
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+  } catch {
+    const s = toISTShiftedDate(d);
+    const dd = String(s.getUTCDate()).padStart(2, '0');
+    const mon = SHORT_MONTHS[s.getUTCMonth()];
+    let hrs = s.getUTCHours();
+    const mins = String(s.getUTCMinutes()).padStart(2, '0');
+    const ampm = hrs >= 12 ? 'pm' : 'am';
+    hrs = hrs % 12 || 12;
+    return `${dd} ${mon}, ${String(hrs).padStart(2, '0')}:${mins} ${ampm}`;
+  }
 }
 
 export function formatDateOnly(val) {
   if (!val) return '—';
   const d = new Date(val);
   if (isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  try {
+    return d.toLocaleDateString('en-GB', {
+      timeZone: CRM_TIMEZONE,
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    const s = toISTShiftedDate(d);
+    const dd = String(s.getUTCDate()).padStart(2, '0');
+    const mon = SHORT_MONTHS[s.getUTCMonth()];
+    return `${dd} ${mon} ${s.getUTCFullYear()}`;
+  }
 }
 
 export function getContactField(fields = {}, candidates = []) {
@@ -90,20 +138,62 @@ export async function openDialer(phone) {
   }
 }
 
-export async function openWhatsApp(phone, message = '') {
+let whatsAppPickerHandler = null;
+
+export function registerWhatsAppPickerHandler(handler) {
+  whatsAppPickerHandler = handler;
+  return () => {
+    if (whatsAppPickerHandler === handler) {
+      whatsAppPickerHandler = null;
+    }
+  };
+}
+
+export async function openWhatsAppDirect(phone, message = '') {
   if (!phone) {
     Alert.alert('No Phone Number', 'This contact does not have a phone number.');
     return;
   }
   let digits = String(phone).replace(/\D/g, '');
-  if (digits.length === 10) digits = `91${digits}`;
-  const encoded = message ? `?text=${encodeURIComponent(message)}` : '';
-  const url = `https://wa.me/${digits}${encoded}`;
-  try {
-    await Linking.openURL(url);
-  } catch {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp on this device.');
+  if (!digits) {
+    Alert.alert('No Phone Number', 'Invalid phone number.');
+    return;
   }
+  if (digits.length === 10) digits = `91${digits}`;
+  const encoded = message ? `&text=${encodeURIComponent(message)}` : '';
+  const nativeUrl = `whatsapp://send?phone=${digits}${encoded}`;
+  const webUrl = `https://wa.me/${digits}${message ? `?text=${encodeURIComponent(message)}` : ''}`;
+  try {
+    const canNative = await Linking.canOpenURL(nativeUrl).catch(() => false);
+    if (canNative) {
+      await Linking.openURL(nativeUrl);
+      return;
+    }
+    await Linking.openURL(webUrl);
+  } catch {
+    try {
+      await Linking.openURL(webUrl);
+    } catch {
+      Alert.alert('WhatsApp Error', 'Unable to open WhatsApp on this device.');
+    }
+  }
+}
+
+export async function openWhatsApp(phone, optionsOrMessage = '') {
+  if (!phone) {
+    Alert.alert('No Phone Number', 'This contact does not have a phone number.');
+    return;
+  }
+  const meta =
+    optionsOrMessage && typeof optionsOrMessage === 'object'
+      ? optionsOrMessage
+      : { initialMessage: typeof optionsOrMessage === 'string' ? optionsOrMessage : '' };
+
+  if (whatsAppPickerHandler && !meta.direct) {
+    whatsAppPickerHandler({ phone, ...meta });
+    return;
+  }
+  return openWhatsAppDirect(phone, meta.initialMessage || '');
 }
 
 export const GlassCard = ({ children, style }) => (

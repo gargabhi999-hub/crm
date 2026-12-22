@@ -15,7 +15,7 @@ import { useSocket } from '../contexts/SocketContext';
 import api from '../services/api';
 import { COLORS } from '../theme';
 import { GlassCard, StatCard, Badge, EmptyState, SkeletonCardList, formatDateTime } from '../components/UI';
-import { Activity, Coffee, AlertTriangle, Clock, Search } from 'lucide-react-native';
+import { Activity, Coffee, AlertTriangle, Clock, Search, Smartphone, Globe } from 'lucide-react-native';
 
 const LIMITS = { lunch: 30 * 60, bio: 10 * 60, tea: 15 * 60 };
 
@@ -37,6 +37,7 @@ const AgentLogsScreen = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [platformFilter, setPlatformFilter] = useState('all');
   const [nowTick, setNowTick] = useState(Date.now());
 
   useEffect(() => {
@@ -88,8 +89,12 @@ const AgentLogsScreen = () => {
       const match =
         (l.agentName || '').toLowerCase().includes(q) ||
         (l.agentEmail || '').toLowerCase().includes(q) ||
-        (l.tlName || '').toLowerCase().includes(q);
+        (l.tlName || '').toLowerCase().includes(q) ||
+        (l.platform || '').toLowerCase().includes(q);
       if (!match) return false;
+    }
+    if (isSuperAdmin && platformFilter !== 'all') {
+      if ((l.platform || '').toLowerCase() !== platformFilter) return false;
     }
     const isActive = !l.logoutAt;
     if (statusFilter === 'active') return isActive && !l.activeBreakType;
@@ -164,6 +169,24 @@ const AgentLogsScreen = () => {
               ))}
             </View>
 
+            {isSuperAdmin && (
+              <View style={styles.filterRow}>
+                {[
+                  { key: 'all', label: 'All Platforms' },
+                  { key: 'app', label: 'App' },
+                  { key: 'website', label: 'Website' },
+                ].map((pf) => (
+                  <TouchableOpacity
+                    key={pf.key}
+                    onPress={() => setPlatformFilter(pf.key)}
+                    style={[styles.pill, platformFilter === pf.key && styles.pillActive]}
+                  >
+                    <Text style={[styles.pillText, platformFilter === pf.key && styles.pillTextActive]}>{pf.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
             {isSuperAdmin && companies.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 <TouchableOpacity
@@ -207,11 +230,19 @@ const AgentLogsScreen = () => {
                   <Text style={styles.agentName}>{item.agentName}</Text>
                   <Text style={styles.agentMeta}>TL: {item.tlName || 'None'} • Net Work: {fmtDuration(netWork)}</Text>
                 </View>
-                <Badge
-                  label={item.activeBreakType ? `Break (${item.activeBreakType})` : isOnline ? 'Online' : 'Logged Out'}
-                  color={item.activeBreakType ? COLORS.warning : isOnline ? COLORS.success : COLORS.textMuted}
-                  bg={item.activeBreakType ? COLORS.warningLight : isOnline ? COLORS.successLight : '#f1f5f9'}
-                />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {isSuperAdmin && item.platform === 'app' && (
+                    <Badge label="App" color="#4f46e5" bg="rgba(99,102,241,0.12)" />
+                  )}
+                  {isSuperAdmin && item.platform === 'website' && (
+                    <Badge label="Website" color="#0284c7" bg="rgba(14,165,233,0.12)" />
+                  )}
+                  <Badge
+                    label={item.activeBreakType ? `Break (${item.activeBreakType})` : isOnline ? 'Online' : 'Logged Out'}
+                    color={item.activeBreakType ? COLORS.warning : isOnline ? COLORS.success : COLORS.textMuted}
+                    bg={item.activeBreakType ? COLORS.warningLight : isOnline ? COLORS.successLight : '#f1f5f9'}
+                  />
+                </View>
               </View>
 
               <Text style={styles.sessionTimes}>

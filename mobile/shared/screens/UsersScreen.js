@@ -18,8 +18,42 @@ import api from '../services/api';
 import { COLORS } from '../theme';
 import { GlassCard, StatCard, Badge, GradientButton, EmptyState, SkeletonCardList } from '../components/UI';
 import { KeyboardSafeModalSheet, KeyboardSafeScrollView } from '../components/KeyboardSafe';
-import { Users as UsersIcon, Shield, UserCheck, Search, Plus, Edit2, Trash2, X, Eye, EyeOff, Copy, Check } from 'lucide-react-native';
+import { Users as UsersIcon, Shield, UserCheck, Search, Plus, Edit2, Trash2, X, Eye, EyeOff, Copy, Check, Sliders } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
+
+const MODULE_ITEMS = [
+  { key: 'agentWorkflow', label: 'Agent Workflow Queue' },
+  { key: 'allContacts', label: 'All Contacts' },
+  { key: 'allContactsCallDispose', label: 'All Contacts Call & Dispose' },
+  { key: 'leadTracking', label: 'Lead Tracking' },
+  { key: 'appointments', label: 'Appointments' },
+  { key: 'callbacks', label: 'Callbacks' },
+  { key: 'hungUpCalls', label: 'Hung Up Calls' },
+  { key: 'dataImport', label: 'Data Import' },
+  { key: 'reports', label: 'Reports' },
+  { key: 'reportsDownload', label: 'Report Downloads' },
+  { key: 'agentLogs', label: 'Agent Logs' },
+  { key: 'userManagement', label: 'User Management' },
+  { key: 'whatsappTemplates', label: 'WhatsApp Templates' },
+  { key: 'whatsappMessaging', label: 'WhatsApp Messaging' },
+];
+const FULL_MODULES = Object.fromEntries(MODULE_ITEMS.map((m) => [m.key, true]));
+const PARTIAL_MODULES = {
+  userManagement: false,
+  dataImport: false,
+  allContacts: true,
+  allContactsCallDispose: true,
+  leadTracking: true,
+  appointments: true,
+  callbacks: true,
+  hungUpCalls: false,
+  reports: true,
+  reportsDownload: false,
+  agentLogs: false,
+  whatsappTemplates: false,
+  whatsappMessaging: true,
+  agentWorkflow: true,
+};
 
 const UsersScreen = () => {
   const { user } = useAuth();
@@ -44,6 +78,60 @@ const UsersScreen = () => {
 
   const [tlActionModal, setTlActionModal] = useState(false);
   const [tlDisposition, setTlDisposition] = useState({ action: 'reassign', newTlId: '' });
+
+  const [configAdmin, setConfigAdmin] = useState(null);
+  const [featureForm, setFeatureForm] = useState({
+    accessMode: 'full',
+    modules: { ...FULL_MODULES },
+    behavior: { callbackPolicy: 'default', appointmentPolicy: 'default' },
+  });
+  const [savingConfig, setSavingConfig] = useState(false);
+
+  const openFeatureConfig = async (adminUser) => {
+    setConfigAdmin(adminUser);
+    const existing = adminUser.featureConfig || {};
+    setFeatureForm({
+      accessMode: existing.accessMode || 'full',
+      modules: { ...FULL_MODULES, ...(existing.modules || {}) },
+      behavior: {
+        callbackPolicy: existing.behavior?.callbackPolicy || 'default',
+        appointmentPolicy: existing.behavior?.appointmentPolicy || 'default',
+      },
+    });
+    try {
+      const uid = adminUser._id || adminUser.id;
+      const res = await api.get(`/users/${uid}/feature-config`, { forceRefresh: true });
+      if (res.data?.featureConfig) {
+        const fc = res.data.featureConfig;
+        setFeatureForm({
+          accessMode: fc.accessMode || 'full',
+          modules: { ...FULL_MODULES, ...(fc.modules || {}) },
+          behavior: {
+            callbackPolicy: fc.behavior?.callbackPolicy || 'default',
+            appointmentPolicy: fc.behavior?.appointmentPolicy || 'default',
+          },
+        });
+      }
+    } catch {
+      // Ignore fallback
+    }
+  };
+
+  const saveFeatureConfig = async () => {
+    if (!configAdmin) return;
+    const uid = configAdmin._id || configAdmin.id;
+    setSavingConfig(true);
+    try {
+      await api.put(`/users/${uid}/feature-config`, featureForm);
+      setConfigAdmin(null);
+      fetchUsers();
+      Alert.alert('Saved', 'Admin permissions & workflow rules updated.');
+    } catch (err) {
+      Alert.alert('Error', err.response?.data?.error || 'Could not update settings.');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
 
   const [form, setForm] = useState({
     name: '',
@@ -443,6 +531,11 @@ const UsersScreen = () => {
               </View>
               {(isSuperAdmin || (isAdmin && !isTl)) && (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {isSuperAdmin && item.role === 'admin' && (
+                    <TouchableOpacity onPress={() => openFeatureConfig(item)} style={styles.iconAction}>
+                      <Sliders size={16} color="#0284c7" />
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity onPress={() => openModal(item)} style={styles.iconAction}>
                     <Edit2 size={16} color={COLORS.primary} />
                   </TouchableOpacity>
@@ -600,6 +693,107 @@ const UsersScreen = () => {
             <GradientButton title="Confirm & Save" onPress={() => submitUser(true)} loading={saving} />
           </View>
         </View>
+      </Modal>
+
+      {/* SuperAdmin Feature & Lifecycle Rules Modal */}
+      <Modal visible={!!configAdmin} transparent animationType="slide" onRequestClose={() => setConfigAdmin(null)}>
+        <KeyboardSafeModalSheet overlayStyle={styles.overlay} sheetStyle={styles.sheet}>
+          <View style={styles.modalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalTitle}>Admin Access & Rules</Text>
+              {!!configAdmin && <Text style={{ fontSize: 12, color: COLORS.textMuted }}>{configAdmin.name} (@{configAdmin.username})</Text>}
+            </View>
+            <TouchableOpacity onPress={() => setConfigAdmin(null)}><X size={20} color={COLORS.textMuted} /></TouchableOpacity>
+          </View>
+          <KeyboardSafeScrollView showsVerticalScrollIndicator={false}>
+            <Text style={styles.label}>ACCESS MODE</Text>
+            <View style={styles.chipRow}>
+              {[
+                { key: 'full', label: 'Full Access' },
+                { key: 'partial', label: 'Partial Access' },
+                { key: 'custom', label: 'Custom' },
+              ].map((m) => (
+                <TouchableOpacity
+                  key={m.key}
+                  onPress={() =>
+                    setFeatureForm((p) => ({
+                      ...p,
+                      accessMode: m.key,
+                      modules: m.key === 'full' ? { ...FULL_MODULES } : m.key === 'partial' ? { ...PARTIAL_MODULES } : p.modules,
+                    }))
+                  }
+                  style={[styles.chip, featureForm.accessMode === m.key && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, featureForm.accessMode === m.key && styles.chipTextActive]}>{m.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.label}>ALLOWED MODULES (TAP TO TOGGLE)</Text>
+            <View style={styles.chipRow}>
+              {MODULE_ITEMS.map((item) => {
+                const enabled = featureForm.modules?.[item.key] !== false;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    onPress={() =>
+                      setFeatureForm((p) => ({
+                        ...p,
+                        accessMode: 'custom',
+                        modules: { ...p.modules, [item.key]: !enabled },
+                      }))
+                    }
+                    style={[
+                      styles.chip,
+                      enabled && { backgroundColor: COLORS.successLight, borderColor: COLORS.success },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, enabled && { color: COLORS.success }]}>
+                      {enabled ? '✓ ' : '✕ '}
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.label}>CALLBACKS LIFECYCLE RULE</Text>
+            <View style={styles.chipRow}>
+              {[
+                { key: 'default', label: 'Standard' },
+                { key: 'delete_on_call_or_workflow', label: 'Delete on Call / Workflow' },
+                { key: 'retain_after_complete', label: 'Keep After Complete' },
+              ].map((p) => (
+                <TouchableOpacity
+                  key={p.key}
+                  onPress={() => setFeatureForm((prev) => ({ ...prev, behavior: { ...prev.behavior, callbackPolicy: p.key } }))}
+                  style={[styles.chip, featureForm.behavior?.callbackPolicy === p.key && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, featureForm.behavior?.callbackPolicy === p.key && styles.chipTextActive]}>{p.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.label}>APPOINTMENTS LIFECYCLE RULE</Text>
+            <View style={styles.chipRow}>
+              {[
+                { key: 'default', label: 'Standard' },
+                { key: 'delete_on_call_or_workflow', label: 'Delete on Call / Workflow' },
+                { key: 'retain_after_complete', label: 'Keep After Complete' },
+              ].map((p) => (
+                <TouchableOpacity
+                  key={p.key}
+                  onPress={() => setFeatureForm((prev) => ({ ...prev, behavior: { ...prev.behavior, appointmentPolicy: p.key } }))}
+                  style={[styles.chip, featureForm.behavior?.appointmentPolicy === p.key && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, featureForm.behavior?.appointmentPolicy === p.key && styles.chipTextActive]}>{p.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <GradientButton title="Save Configuration" onPress={saveFeatureConfig} loading={savingConfig} />
+          </KeyboardSafeScrollView>
+        </KeyboardSafeModalSheet>
       </Modal>
     </View>
   );

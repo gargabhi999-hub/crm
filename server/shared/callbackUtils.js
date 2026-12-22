@@ -6,30 +6,42 @@ function normalizePhone(phone) {
   return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
-async function consolidateCallbacks(phoneNum) {
+async function findMatchingCallbacks(normalized, adminId = null) {
+  const params = [`%${normalized}`];
+  let adminClause = '';
+  if (adminId) {
+    params.push(adminId);
+    adminClause = ` AND admin_id = $${params.length}`;
+  }
+
+  const allCallbacks = await prisma.$queryRawUnsafe(`
+    SELECT _id as id, contact_id as "contactId", admin_id as "adminId", fields, remarks, 
+           call_back_dt as "callBackDt", created_at as "createdAt", 
+           assigned_to as "assignedTo", agent_name as "agentName"
+    FROM callbacks
+    WHERE (
+      regexp_replace(fields->>'Phone', '\\D', '', 'g') LIKE $1 OR
+      regexp_replace(fields->>'phone', '\\D', '', 'g') LIKE $1 OR
+      regexp_replace(fields->>'Mobile', '\\D', '', 'g') LIKE $1
+    )${adminClause}
+    ORDER BY created_at DESC
+  `, ...params);
+
+  return allCallbacks.filter(cb => {
+    const f = cb.fields || {};
+    const p = f.Phone || f.phone || f.Mobile;
+    if (!p) return false;
+    return normalizePhone(p) === normalized;
+  });
+}
+
+async function consolidateCallbacks(phoneNum, adminId = null) {
   if (!phoneNum) return;
   const normalized = normalizePhone(phoneNum);
   if (!normalized) return;
 
   try {
-    const allCallbacks = await prisma.$queryRawUnsafe(`
-      SELECT _id as id, contact_id as "contactId", fields, remarks, 
-             call_back_dt as "callBackDt", created_at as "createdAt", 
-             assigned_to as "assignedTo", agent_name as "agentName"
-      FROM callbacks
-      WHERE 
-        regexp_replace(fields->>'Phone', '\\D', '', 'g') LIKE $1 OR
-        regexp_replace(fields->>'phone', '\\D', '', 'g') LIKE $1 OR
-        regexp_replace(fields->>'Mobile', '\\D', '', 'g') LIKE $1
-      ORDER BY created_at DESC
-    `, `%${normalized}`);
-
-    const matchingCallbacks = allCallbacks.filter(cb => {
-      const f = cb.fields || {};
-      const p = f.Phone || f.phone || f.Mobile;
-      if (!p) return false;
-      return String(p).endsWith(normalized);
-    });
+    const matchingCallbacks = await findMatchingCallbacks(normalized, adminId);
 
     if (matchingCallbacks.length <= 1) return;
 
@@ -49,60 +61,55 @@ async function consolidateCallbacks(phoneNum) {
     });
 
     if (newestCb.contactId) {
-      await prisma.contact.update({
+      await prisma.contact.updateMany({
         where: { id: newestCb.contactId },
         data: { remarks: mergedRemarks, lastModified: new Date() }
       });
     }
 
     const callbackIdsToDelete = olderCbs.map(cb => cb.id);
-    const contactIdsToDelete = olderCbs.map(cb => cb.contactId).filter(id => id && String(id) !== String(newestCb.contactId));
-
     if (callbackIdsToDelete.length > 0) {
       await prisma.callback.deleteMany({ where: { id: { in: callbackIdsToDelete } } });
-    }
-    if (contactIdsToDelete.length > 0) {
-      await prisma.contact.deleteMany({ where: { id: { in: contactIdsToDelete } } });
     }
   } catch (error) {
     console.error(`[CONSOLIDATE] Error:`, error);
   }
 }
 
-async function cleanupAllCallbacks(phoneNum) {
+async function cleanupAllCallbacks(phoneNum, adminId = null, options = {}) {
   if (!phoneNum) return;
   const normalized = normalizePhone(phoneNum);
   if (!normalized) return;
 
   try {
-    const allCallbacks = await prisma.$queryRawUnsafe(`
-      SELECT _id as id, contact_id as "contactId", fields, remarks, 
-             call_back_dt as "callBackDt", created_at as "createdAt", 
-             assigned_to as "assignedTo", agent_name as "agentName"
-      FROM callbacks
-      WHERE 
-        regexp_replace(fields->>'Phone', '\\D', '', 'g') LIKE $1 OR
-        regexp_replace(fields->>'phone', '\\D', '', 'g') LIKE $1 OR
-        regexp_replace(fields->>'Mobile', '\\D', '', 'g') LIKE $1
-    `, `%${normalized}`);
+    const matchingCallbacks = await findMatchingCallbacks(normalized, adminId);
+    const excludeContactId = options?.excludeContactId || null;
 
-    const matchingCallbacks = allCallbacks.filter(cb => {
-      const f = cb.fields || {};
-      const p = f.Phone || f.phone || f.Mobile;
-      if (!p) return false;
-      return String(p).endsWith(normalized);
-    });
-
-    if (matchingCallbacks.length === 0) return;
-
-    const callbackIds = matchingCallbacks.map(cb => cb.id);
-    const contactIds = matchingCallbacks.map(cb => cb.contactId).filter(Boolean);
-
-    if (callbackIds.length > 0) {
+    if (matchingCallbacks.length > 0) {
+      const callbackIds = matchingCallbacks.map(cb => cb.id);
       await prisma.callback.deleteMany({ where: { id: { in: callbackIds } } });
-    }
-    if (contactIds.length > 0) {
-      await prisma.contact.deleteMany({ where: { id: { in: contactIds } } });
+
+      const otherContactIds = matchingCallbacks
+        .map(cb => cb.contactId)
+        .filter(id => id && (!excludeContactId || String(id) !== String(excludeContactId)));
+
+      if (otherContactIds.length > 0) {
+        // Clear stale callback schedule without deleting contact history
+        await prisma.contact.updateMany({
+          where: {
+            id: { in: otherContactIds },
+            ...(adminId ? { adminId } : {}),
+            disposition: 'CallBack'
+          },
+          data: {
+            callBackDt: null,
+            cbReminderSent: false,
+            lateNotified: false,
+            status: null,
+            lastModified: new Date()
+          }
+        });
+      }
     }
   } catch (error) {
     console.error(`[CLEANUP] Error:`, error);

@@ -46,6 +46,9 @@ function getCurrentCsrfToken() {
 const api = axios.create({
   baseURL: BASE_URL,
   withCredentials: true,
+  headers: {
+    'X-Client-Platform': 'website',
+  },
 });
 
 const PUBLIC_AUTH_PATHS = [

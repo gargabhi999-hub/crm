@@ -9,10 +9,12 @@ import CallActionModal from '../components/CallActionModal';
 import ReceiptUploadModal from '../components/ReceiptUploadModal';
 import CharityConfirmModal from '../components/CharityConfirmModal';
 import WhatsAppIcon from '../components/WhatsAppIcon';
+import { openWhatsAppWithTemplate } from '../utils/whatsapp';
 import CreateLeadModal from '../components/CreateLeadModal';
 import LeadDetailModal from '../components/LeadDetailModal';
 import PageHeader from '../components/PageHeader';
 import RightDrawer from '../components/RightDrawer';
+import { CRM_TIMEZONE, formatDateOnlyIST, formatDateTimeIST, formatTimeOnlyIST, getISTYmd } from '../utils/dateTime';
 import './SuperAdminDashboard.css';
 import './MyLeads.css';
 
@@ -40,15 +42,7 @@ const StatCard = ({ title, value, subtext, icon: Icon, accent, delay = 0 }) => (
 );
 
 
-const formatSafeDate = (val) => {
-  if (!val) return 'N/A';
-  try {
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString();
-  } catch (e) {
-    return 'N/A';
-  }
-};
+const formatSafeDate = (val) => formatDateOnlyIST(val);
 
 const formatLeadDate = (val) => {
   if (!val) return { date: 'N/A', time: '' };
@@ -56,8 +50,8 @@ const formatLeadDate = (val) => {
     const d = new Date(val);
     if (isNaN(d.getTime())) return { date: 'N/A', time: '' };
     return {
-      date: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-      time: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
+      date: formatDateOnlyIST(d),
+      time: formatTimeOnlyIST(d, { second: undefined })
     };
   } catch (e) {
     return { date: 'N/A', time: '' };
@@ -65,13 +59,8 @@ const formatLeadDate = (val) => {
 };
 
 const formatSafeDateTime = (val) => {
-  if (!val) return '';
-  try {
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? '' : d.toLocaleString([], { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
-  } catch (e) {
-    return '';
-  }
+  const res = formatDateTimeIST(val);
+  return res === '—' ? '' : res;
 };
 
 const MyLeads = () => {
@@ -266,12 +255,7 @@ const MyLeads = () => {
   const handleDatePresetChange = (preset) => {
     setConvertedDatePreset(preset);
     const now = new Date();
-    const formatDateInput = (d) => {
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
-    };
+    const formatDateInput = (d) => getISTYmd(d);
 
     if (preset === 'all') {
       setConvertedStartDate('');
@@ -961,7 +945,7 @@ const MyLeads = () => {
         if (checkRes.data?.exists) {
           const existing = checkRes.data.callback;
           const choice = window.confirm(
-            `A callback already exists for this contact scheduled for ${new Date(existing.callBackDt).toLocaleString()}.\n\n` +
+            `A callback already exists for this contact scheduled for ${formatDateTimeIST(existing.callBackDt)}.\n\n` +
             `Click OK to EDIT the existing callback.\n` +
             `Click CANCEL to CREATE A NEW separate callback record.`
           );
@@ -1048,7 +1032,7 @@ const MyLeads = () => {
     try {
       const cid = callActionLead.contactId || callActionLead._id || callActionLead.id;
 
-      const res = await api.post(`/leads/${cid}/clone-and-dispose`, data);
+      const res = await api.post(`/leads/${cid}/clone-and-dispose`, { ...data, callSource: 'leads' });
       const newContactId = res.data?.contactId;
 
       setLeads(prev => prev.map(l => {
@@ -1871,16 +1855,17 @@ const MyLeads = () => {
                                   <ImageIcon size={16} strokeWidth={2.2} />
                                 </button>
                               )}
-                              <a 
-                                href={`https://wa.me/${String(phone).replace(/\D/g, '')}`} 
-                                target="_blank" 
-                                rel="noopener noreferrer" 
-                                className="excel-action-btn whatsapp-btn" 
+                              <button
+                                type="button"
+                                className="excel-action-btn whatsapp-btn"
                                 title="Message on WhatsApp"
-                                onClick={() => saveScrollPosition(leadId)}
+                                onClick={() => {
+                                  saveScrollPosition(leadId);
+                                  openWhatsAppWithTemplate({ phone, name, amount: effAmount, fields });
+                                }}
                               >
                                 <WhatsAppIcon size={16} fill="#ffffff" />
-                              </a>
+                              </button>
                               <button 
                                 className={`excel-action-btn call-btn ${isCallButtonLocked ? 'locked' : ''}`}
                                 disabled={isCallButtonLocked}

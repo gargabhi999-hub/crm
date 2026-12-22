@@ -38,21 +38,32 @@ function isDuplicateNotification(dedupeKey) {
 export function formatReminderClock(dateInput) {
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (isNaN(d.getTime())) return '';
-  const now = new Date();
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-
-  let hrs = d.getHours();
-  const mins = String(d.getMinutes()).padStart(2, '0');
-  const ampm = hrs >= 12 ? 'PM' : 'AM';
-  hrs = hrs % 12 || 12;
-  const timePart = `${hrs}:${mins} ${ampm}`;
-  if (sameDay) return timePart;
-
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${d.getDate()} ${months[d.getMonth()]}, ${timePart}`;
+  const tz = 'Asia/Kolkata';
+  const istMs = 5.5 * 60 * 60 * 1000;
+  let dateYmd;
+  let nowYmd;
+  let timePart;
+  let monDay;
+  try {
+    dateYmd = d.toLocaleDateString('en-CA', { timeZone: tz });
+    nowYmd = new Date().toLocaleDateString('en-CA', { timeZone: tz });
+    timePart = d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true });
+    monDay = d.toLocaleDateString('en-GB', { timeZone: tz, day: 'numeric', month: 'short' });
+  } catch {
+    const s = new Date(d.getTime() + istMs);
+    const ns = new Date(Date.now() + istMs);
+    dateYmd = `${s.getUTCFullYear()}-${s.getUTCMonth()}-${s.getUTCDate()}`;
+    nowYmd = `${ns.getUTCFullYear()}-${ns.getUTCMonth()}-${ns.getUTCDate()}`;
+    let hrs = s.getUTCHours();
+    const mins = String(s.getUTCMinutes()).padStart(2, '0');
+    const ampm = hrs >= 12 ? 'PM' : 'AM';
+    hrs = hrs % 12 || 12;
+    timePart = `${hrs}:${mins} ${ampm}`;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    monDay = `${s.getUTCDate()} ${months[s.getUTCMonth()]}`;
+  }
+  if (dateYmd === nowYmd) return timePart;
+  return `${monDay}, ${timePart}`;
 }
 
 export async function ensureNotificationChannel() {

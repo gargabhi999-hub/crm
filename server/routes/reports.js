@@ -1,6 +1,13 @@
 const router = require('express').Router();
 const { prisma } = require('../shared/db');
 const { verify, authorize } = require('../shared/authMiddleware');
+const { requireFeature } = require('../shared/adminConfig');
+const {
+  formatDateTimeIST,
+  formatDateOnlyIST,
+  getISTDateRangeBounds,
+  getISTYmd,
+} = require('../shared/timeUtils');
 const XLSX = require('xlsx');
 
 const DISP_LABELS = {
@@ -24,28 +31,10 @@ const formatSeconds = (secs) => {
   return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 };
 
-// Helper: Safe date string
-const formatDateTime = (dt) => {
-  if (!dt) return '';
-  try {
-    const d = new Date(dt);
-    if (isNaN(d.getTime())) return '';
-    return d.toLocaleString('en-IN');
-  } catch {
-    return '';
-  }
-};
+// Helper: Safe date string in IST (Asia/Kolkata)
+const formatDateTime = (dt) => formatDateTimeIST(dt);
 
-const formatDateOnly = (dt) => {
-  if (!dt) return '';
-  try {
-    const d = new Date(dt);
-    if (isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  } catch {
-    return '';
-  }
-};
+const formatDateOnly = (dt) => formatDateOnlyIST(dt);
 
 // Helper to sanitize filename
 const sanitizeFilename = (str) => {
@@ -125,7 +114,8 @@ router.get('/agents', verify, authorize(['superadmin', 'admin', 'tl']), async (r
 async function buildReportData(req, options = {}) {
   const { isPreview = false, limit: requestedLimit } = options;
   const {
-    reportType = 'all-leads',
+    reportType: rawReportType,
+    type: legacyReportType,
     adminId,
     agentId,
     batchId,
@@ -134,6 +124,7 @@ async function buildReportData(req, options = {}) {
     toDate,
     status
   } = req.query;
+  const reportType = rawReportType || legacyReportType || 'all-leads';
 
   // 1. Resolve Company / Admin scoping
   let effectiveAdminId = null;
@@ -184,15 +175,13 @@ async function buildReportData(req, options = {}) {
   // 3. Handle AGENT WORK LOGS separately
   if (reportType === 'agent-log' || reportType === 'agent-logs') {
     const logWhere = {};
-    if (fromDate && toDate) {
-      logWhere.loginAt = {
-        gte: new Date(fromDate),
-        lte: new Date(new Date(toDate).setHours(23, 59, 59, 999))
-      };
-    } else if (fromDate) {
-      logWhere.loginAt = { gte: new Date(fromDate) };
-    } else if (toDate) {
-      logWhere.loginAt = { lte: new Date(new Date(toDate).setHours(23, 59, 59, 999)) };
+    const { start: logStart, end: logEnd } = getISTDateRangeBounds(fromDate, toDate);
+    if (logStart && logEnd) {
+      logWhere.loginAt = { gte: logStart, lte: logEnd };
+    } else if (logStart) {
+      logWhere.loginAt = { gte: logStart };
+    } else if (logEnd) {
+      logWhere.loginAt = { lte: logEnd };
     }
 
     if (req.user.role === 'agent') {
@@ -258,6 +247,9 @@ async function buildReportData(req, options = {}) {
         'Agent Name': log.user.name || 'Unknown',
         'Username / Email': log.user.username || 'N/A',
         'Team Lead': tlName,
+        ...(req.user.role === 'superadmin' ? {
+          'Login Platform': log.platform === 'app' ? 'App' : log.platform === 'website' ? 'Website' : 'Unknown',
+        } : {}),
         'Login Time': formatDateTime(log.loginAt),
         'Logout Time': log.logoutAt ? formatDateTime(log.logoutAt) : 'Active Session',
         'Last Active At': formatDateTime(log.lastActiveAt),
@@ -308,10 +300,9 @@ async function buildReportData(req, options = {}) {
 
   if (batchId) where.batchId = batchId;
 
-  // Date parsing
+  // Date parsing (IST Asia/Kolkata day boundaries)
   const hasDateRange = Boolean(fromDate || toDate);
-  const start = fromDate ? new Date(fromDate) : null;
-  const end = toDate ? new Date(new Date(toDate).setHours(23, 59, 59, 999)) : null;
+  const { start, end } = getISTDateRangeBounds(fromDate, toDate);
 
   // Report Type specifics
   const isConvertedReport = ['converted', 'converted-leads'].includes(reportType);
@@ -523,8 +514,9 @@ async function buildReportData(req, options = {}) {
     // Format 1: CONVERTED LEADS
     if (isConvertedReport) {
       const leadDate = c.createdAt ? new Date(c.createdAt) : new Date();
-      const yy = String(leadDate.getFullYear()).slice(-2);
-      const mm = String(leadDate.getMonth() + 1).padStart(2, '0');
+      const istYmd = getISTYmd(leadDate);
+      const yy = istYmd.slice(2, 4);
+      const mm = istYmd.slice(5, 7);
       const seq = String(index + 1).padStart(3, '0');
       const slNo = `SS${yy}${mm}-${seq}`;
 
@@ -694,7 +686,7 @@ async function buildReportData(req, options = {}) {
  * GET /api/reports/preview
  * Returns total count, metrics, column headers and first 15 preview rows
  */
-router.get('/preview', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), async (req, res) => {
+router.get('/preview', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), requireFeature('reports'), async (req, res) => {
   try {
     const data = await buildReportData(req, { isPreview: true });
     const columns = data.rows.length > 0 ? Object.keys(data.rows[0]) : [];
@@ -717,15 +709,16 @@ router.get('/preview', verify, authorize(['superadmin', 'admin', 'tl', 'agent'])
  * GET /api/reports/download
  * Downloads the complete report as Excel (.xlsx) or CSV
  */
-router.get('/download', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), async (req, res) => {
+async function handleReportDownload(req, res) {
   try {
-    const { format = 'csv', reportType = 'all-leads', fromDate, toDate } = req.query;
+    const { format = 'csv', reportType: rawType, type: legacyType, fromDate, toDate } = req.query;
+    const reportType = rawType || legacyType || 'all-leads';
     const data = await buildReportData(req, { isPreview: false });
     const rows = data.rows;
 
     const companyPart = sanitizeFilename(data.companyName || 'all_companies');
     const reportPart = sanitizeFilename(reportType);
-    const datePart = fromDate && toDate ? `${fromDate}_to_${toDate}` : new Date().toISOString().split('T')[0];
+    const datePart = fromDate && toDate ? `${fromDate}_to_${toDate}` : getISTYmd();
     const filename = `${companyPart}_${reportPart}_${datePart}`;
 
     if (format === 'xlsx') {
@@ -776,6 +769,12 @@ router.get('/download', verify, authorize(['superadmin', 'admin', 'tl', 'agent']
     console.error('Report download error:', err);
     res.status(500).json({ error: 'Report generation failed' });
   }
+}
+
+router.get('/download', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), requireFeature('reports'), requireFeature('reportsDownload'), handleReportDownload);
+router.get('/export', verify, authorize(['superadmin', 'admin', 'tl', 'agent']), requireFeature('reports'), requireFeature('reportsDownload'), (req, res) => {
+  if (!req.query.format) req.query.format = 'xlsx';
+  return handleReportDownload(req, res);
 });
 
 module.exports = router;

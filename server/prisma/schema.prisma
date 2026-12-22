@@ -20,6 +20,7 @@ model User {
   receiverMail        String?   @map("receiver_mail")
   smtpGmail           String?   @map("smtp_gmail")
   smtpPassword        String?   @map("smtp_password")
+  featureConfig       Json?     @map("feature_config")
   active              Boolean   @default(true)
   isDeleted           Boolean   @default(false)
   tokenVersion        Int       @default(0) @map("token_version")
@@ -101,6 +102,7 @@ model AgentWorkLog {
   activeBreakType  String?   @map("active_break_type")
   activeBreakStart DateTime? @map("active_break_start")
   totalWorkTime    Int       @default(0) @map("total_work_time")
+  platform         String?   @map("platform")
 
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -214,6 +216,7 @@ model Appointment {
   agentName     String?   @map("agent_name")
   adminId       String?   @map("admin_id")
   appointmentDt DateTime? @map("appointment_dt")
+  status        String?
   remarks       String?
   createdAt     DateTime? @default(now()) @map("created_at")
   lastModified  DateTime? @updatedAt @map("last_modified")
@@ -262,4 +265,37 @@ model Batch {
   lastModified DateTime? @updatedAt @map("last_modified")
 
   @@map("batches")
+}
+
+model CallLog {
+  id          String   @id @default(uuid()) @map("_id")
+  contactId   String?  @map("contact_id")
+  agentId     String   @map("agent_id")
+  adminId     String?  @map("admin_id")
+  source      String   @default("workflow")
+  disposition String?
+  status      String?
+  remarks     String?
+  calledAt    DateTime @default(now()) @map("called_at")
+
+  @@index([agentId, calledAt])
+  @@index([adminId, calledAt])
+  @@index([contactId])
+  @@index([calledAt])
+  @@map("call_logs")
+}
+
+model WhatsappTemplate {
+  id        String   @id @default(uuid()) @map("_id")
+  adminId   String?  @map("admin_id")
+  name      String
+  category  String   @default("General")
+  content   String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([adminId, isActive])
+  @@map("whatsapp_templates")
 }

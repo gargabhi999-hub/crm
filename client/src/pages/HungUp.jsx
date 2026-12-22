@@ -4,6 +4,7 @@ import { useSocket } from '../contexts/SocketContext';
 import api from '../utils/api';
 import { PhoneOff, Search, PhoneCall, Calendar, Trash2 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import { formatDateOnlyIST } from '../utils/dateTime';
 
 
 const HungUp = () => {
@@ -161,7 +162,7 @@ const HungUp = () => {
                       
                       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><PhoneCall size={13} /> {phone}</span>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Calendar size={13} /> {new Date(contact.lastModified).toLocaleDateString()}</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Calendar size={13} /> {formatDateOnlyIST(contact.lastModified)}</span>
                         {contact.agentName && <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>by {contact.agentName}</span>}
                       </div>
                       

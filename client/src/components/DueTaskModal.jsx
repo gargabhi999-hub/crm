@@ -6,6 +6,7 @@ import {
   Phone, Check, Clock, Calendar, AlertCircle, RotateCw, PhoneCall
 } from 'lucide-react';
 import RightDrawer from './RightDrawer';
+import { formatTimeOnlyIST, getISTDateTimeLocalValue, parseISTDateTimeLocalToISO } from '../utils/dateTime';
 
 const DISPS = [
   { key: 'Lead', label: 'Lead', color: '#10b981' },
@@ -91,9 +92,9 @@ const DueTaskModal = () => {
     setSubmitting(true);
     try {
       const payload = { ...dispForm };
-      // Handle Date conversions
-      if (payload.appointmentDt) payload.appointmentDt = new Date(payload.appointmentDt).toISOString();
-      if (payload.callBackDt) payload.callBackDt = new Date(payload.callBackDt).toISOString();
+      // Handle Date conversions (IST +05:30)
+      if (payload.appointmentDt) payload.appointmentDt = parseISTDateTimeLocalToISO(payload.appointmentDt);
+      if (payload.callBackDt) payload.callBackDt = parseISTDateTimeLocalToISO(payload.callBackDt);
 
       await api.post(`/contacts/${contact._id}/dispose`, payload);
       setIsOpen(false);
@@ -146,7 +147,7 @@ const DueTaskModal = () => {
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><PhoneCall size={14} /> {contact.fields?.Phone || contact.fields?.Mobile}</span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     {taskData.type === 'appointment' ? <Calendar size={14} /> : <Clock size={14} />} 
-                    Scheduled for {new Date(contact.appointmentDt || contact.callBackDt).toLocaleTimeString()}
+                    Scheduled for {formatTimeOnlyIST(contact.appointmentDt || contact.callBackDt, { second: undefined })}
                   </span>
                 </div>
               </div>
@@ -193,14 +194,14 @@ const DueTaskModal = () => {
               {dispForm.disposition === 'Appointment' && (
                 <div className="input-group animate-slide-up">
                   <label htmlFor="dueAppointmentDt">New Appointment Date & Time</label>
-                  <input id="dueAppointmentDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm(p => ({ ...p, appointmentDt: e.target.value }))} required />
+                  <input id="dueAppointmentDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm(p => ({ ...p, appointmentDt: e.target.value }))} required />
                 </div>
               )}
 
               {dispForm.disposition === 'CallBack' && (
                 <div className="input-group animate-slide-up">
                   <label htmlFor="dueCallBackDt">New Callback Date & Time</label>
-                  <input id="dueCallBackDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm(p => ({ ...p, callBackDt: e.target.value }))} required />
+                  <input id="dueCallBackDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm(p => ({ ...p, callBackDt: e.target.value }))} required />
                 </div>
               )}
 

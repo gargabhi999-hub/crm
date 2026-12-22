@@ -27,6 +27,7 @@ const { cloudflareSecurityHeaders } = require('./shared/cloudflareService');
 const { startEmailReplyWorker } = require('./shared/emailReplyWorker');
 const { initRedisSocketAdapter, isRedisConnected } = require('./shared/redis');
 const { setSocketServer } = require('./shared/notificationClient');
+const { formatTimeOnlyIST } = require('./shared/timeUtils');
 const { createAuthRouter } = require('./routes/auth');
 const { createUsersRouter } = require('./routes/users');
 
@@ -59,7 +60,7 @@ function createApp(options = {}) {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'x-requested-with'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Client-Platform', 'x-requested-with'],
   };
 
   const io = new Server(server, {
@@ -210,13 +211,13 @@ function createApp(options = {}) {
         ...pastAppts.map((a) => ({
           type: 'appointment',
           title: '⚠️ Missed Appointment',
-          message: `${(a.fields || {}).Name || (a.fields || {}).name || 'Contact'} — was at ${a.appointmentDt ? new Date(a.appointmentDt).toLocaleTimeString() : ''}`,
+          message: `${(a.fields || {}).Name || (a.fields || {}).name || 'Contact'} — was at ${a.appointmentDt ? formatTimeOnlyIST(a.appointmentDt) : ''}`,
           path: '/appointments',
         })),
         ...pastCbs.map((c) => ({
           type: 'callback',
           title: '⚠️ Missed Callback',
-          message: `${(c.fields || {}).Name || (c.fields || {}).name || 'Contact'} — was at ${c.callBackDt ? new Date(c.callBackDt).toLocaleTimeString() : ''}`,
+          message: `${(c.fields || {}).Name || (c.fields || {}).name || 'Contact'} — was at ${c.callBackDt ? formatTimeOnlyIST(c.callBackDt) : ''}`,
           path: '/callbacks',
         })),
       ];
@@ -241,10 +242,11 @@ function createApp(options = {}) {
   apiRouter.use('/leads', require('./routes/leads'));
   apiRouter.use('/leads-management', require('./routes/leads-management'));
 
-  // Mount Notification, Reporting, Upload & Mail Routers
+  // Mount Notification, Reporting, Upload, WhatsApp Templates & Mail Routers
   apiRouter.use('/notifications', notificationsRouter);
   apiRouter.use('/reports', require('./routes/reports'));
   apiRouter.use('/upload', require('./routes/upload'));
+  apiRouter.use('/whatsapp-templates', require('./routes/whatsapp-templates'));
   apiRouter.use('/mail', mailRouter);
 
   // --- Health Check Endpoints ---

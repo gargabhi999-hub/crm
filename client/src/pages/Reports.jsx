@@ -13,6 +13,7 @@ import {
   TrendingUp, Activity, Eye, Search
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
+import { getISTYmd } from '../utils/dateTime';
 
 const PALETTE = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444', '#14b8a6'];
 
@@ -35,12 +36,7 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
-const formatDateStr = (date) => {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-};
+const formatDateStr = (date) => getISTYmd(date);
 
 const REPORT_OPTIONS = [
   { value: 'all-leads',    label: 'Total Leads (All Generated)', icon: Star, color: '#f59e0b', desc: 'All generated leads across statuses with assigned agents and financials' },
@@ -53,8 +49,9 @@ const REPORT_OPTIONS = [
 ];
 
 const Reports = () => {
-  const { user }   = useAuth();
+  const { user, hasFeature } = useAuth();
   const { socket } = useSocket();
+  const canDownload = user?.role === 'superadmin' || hasFeature('reportsDownload');
 
   // Filter States
   const [reportType,    setReportType]    = useState('all-leads');
@@ -230,7 +227,7 @@ const Reports = () => {
       const a = document.createElement('a');
       a.href = url;
 
-      const dateTag = fromDate && toDate ? `${fromDate}_to_${toDate}` : new Date().toISOString().split('T')[0];
+      const dateTag = fromDate && toDate ? `${fromDate}_to_${toDate}` : getISTYmd();
       const adminNameTag = selectedAdmin
         ? (companies.find(c => c.id === selectedAdmin)?.name?.replace(/\s+/g, '_') || 'company')
         : (user?.role === 'admin' ? (user?.name?.replace(/\s+/g, '_') || 'company') : 'all_companies');
@@ -871,24 +868,26 @@ const Reports = () => {
                   Showing top <strong>{filteredPreviewRows.length}</strong> preview records of{' '}
                   <strong style={{ color: 'var(--primary)' }}>{previewData.totalCount.toLocaleString()}</strong> total matching in this report.
                 </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => handleExport('csv')}
-                    disabled={isExporting}
-                    style={{ height: 32, padding: '0 12px', fontSize: '0.75rem' }}
-                  >
-                    <Download size={13} /> Export CSV
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => handleExport('xlsx')}
-                    disabled={isExporting}
-                    style={{ height: 32, padding: '0 14px', fontSize: '0.75rem', fontWeight: 700 }}
-                  >
-                    <FileSpreadsheet size={13} /> Export Excel ({previewData.totalCount.toLocaleString()})
-                  </button>
-                </div>
+                {canDownload && (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      className="btn btn-outline"
+                      onClick={() => handleExport('csv')}
+                      disabled={isExporting}
+                      style={{ height: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                    >
+                      <Download size={13} /> Export CSV
+                    </button>
+                    <button
+                      className="btn btn-primary"
+                      onClick={() => handleExport('xlsx')}
+                      disabled={isExporting}
+                      style={{ height: 32, padding: '0 14px', fontSize: '0.75rem', fontWeight: 700 }}
+                    >
+                      <FileSpreadsheet size={13} /> Export Excel ({previewData.totalCount.toLocaleString()})
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

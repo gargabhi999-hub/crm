@@ -3,11 +3,11 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
   LayoutDashboard, Users, Upload, Database, Star, Calendar,
-  LogOut, PhoneCall, BarChart2, PhoneOff, Clock, X, Activity
+  LogOut, PhoneCall, BarChart2, PhoneOff, Clock, X, Activity, MessageCircle
 } from 'lucide-react';
 
 const Sidebar = ({ isOpen, onClose }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, hasFeature } = useAuth();
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
   const role = user?.role || 'agent';
@@ -27,19 +27,25 @@ const Sidebar = ({ isOpen, onClose }) => {
 
   const navItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { path: '/workflow', icon: PhoneCall, label: 'Agent Workflow', roles: ['agent'] },
-    { path: '/users', icon: Users, label: 'User Management', roles: ['admin', 'tl'] },
-    { path: '/upload', icon: Upload, label: 'Data Import', roles: ['admin', 'tl'] },
-    { path: '/contacts', icon: Database, label: 'All Contacts', roles: ['admin', 'tl', 'agent'] },
-    { path: '/leads', icon: Star, label: 'Lead Tracking' },
-    { path: '/appointments', icon: Calendar, label: 'Appointments' },
-    { path: '/callbacks', icon: Clock, label: 'Callbacks' },
-    { path: '/hungup', icon: PhoneOff, label: 'Hung Up Calls', roles: ['admin', 'tl'] },
-    { path: '/reports', icon: BarChart2, label: 'Reports', roles: ['superadmin', 'admin', 'tl'] },
-    { path: '/agent-logs', icon: Activity, label: 'Agent Logs', roles: ['admin', 'tl'] },
+    { path: '/workflow', icon: PhoneCall, label: 'Agent Workflow', roles: ['agent'], featureKey: 'agentWorkflow' },
+    { path: '/users', icon: Users, label: 'User Management', roles: ['admin', 'tl'], featureKey: 'userManagement' },
+    { path: '/upload', icon: Upload, label: 'Data Import', roles: ['admin', 'tl'], featureKey: 'dataImport' },
+    { path: '/contacts', icon: Database, label: 'All Contacts', roles: ['admin', 'tl', 'agent'], featureKey: 'allContacts' },
+    { path: '/leads', icon: Star, label: 'Lead Tracking', featureKey: 'leadTracking' },
+    { path: '/appointments', icon: Calendar, label: 'Appointments', featureKey: 'appointments' },
+    { path: '/callbacks', icon: Clock, label: 'Callbacks', featureKey: 'callbacks' },
+    { path: '/hungup', icon: PhoneOff, label: 'Hung Up Calls', roles: ['admin', 'tl'], featureKey: 'hungUpCalls' },
+    { path: '/whatsapp-templates', icon: MessageCircle, label: 'WhatsApp Templates', roles: ['admin'], featureKey: 'whatsappTemplates' },
+    { path: '/reports', icon: BarChart2, label: 'Reports', roles: ['superadmin', 'admin', 'tl'], featureKey: 'reports' },
+    { path: '/agent-logs', icon: Activity, label: 'Agent Logs', roles: ['admin', 'tl'], featureKey: 'agentLogs' },
   ];
 
-  const filteredItems = navItems.filter(item => !item.roles || item.roles.includes(role) || (role === 'superadmin' && item.roles.includes('admin')));
+  const filteredItems = navItems.filter((item) => {
+    const roleMatch = !item.roles || item.roles.includes(role) || (role === 'superadmin' && item.roles.includes('admin'));
+    if (!roleMatch) return false;
+    if (role !== 'superadmin' && item.featureKey && !hasFeature(item.featureKey)) return false;
+    return true;
+  });
 
   return (
     <>

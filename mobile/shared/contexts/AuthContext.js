@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import api, {
   loadStoredSession,
@@ -76,7 +76,9 @@ export const AuthProvider = ({
 
   const initSession = useCallback(async () => {
     try {
-      const res = await api.post('/agent-logs/session-init');
+      const res = await api.post('/agent-logs/session-init', {
+        platform: Platform.OS === 'web' ? 'website' : 'app',
+      });
       const session = res.data;
       if (session?.activeBreakType && session?.activeBreakStart) {
         setActiveBreak({
@@ -332,6 +334,32 @@ export const AuthProvider = ({
     await saveAuthSession({ user: nextUser });
   };
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await api.get('/auth/me');
+      const verifiedUser = res.data?.user;
+      if (verifiedUser) {
+        await saveAuthSession({ user: verifiedUser });
+        setUser(verifiedUser);
+        return verifiedUser;
+      }
+    } catch {
+      // Ignore refresh failure
+    }
+    return null;
+  }, []);
+
+  const hasFeature = useCallback(
+    (moduleKey) => {
+      if (!user) return false;
+      if (user.role === 'superadmin') return true;
+      const modules = user.featureConfig?.modules;
+      if (!modules || modules[moduleKey] === undefined) return true;
+      return Boolean(modules[moduleKey]);
+    },
+    [user]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -348,6 +376,9 @@ export const AuthProvider = ({
         resetPassword,
         changePassword,
         updateUser,
+        refreshUser,
+        hasFeature,
+        featureConfig: user?.featureConfig || null,
         isAuthenticated: !!user,
         activeBreak,
         setActiveBreak,

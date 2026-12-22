@@ -5,10 +5,13 @@ import { useSocket } from '../contexts/SocketContext';
 import api from '../utils/api';
 import {
   Database, Search, PhoneCall, Check, X, Calendar,
-  Star, Clock, Plus, Trash2, Filter, TrendingUp, Lock, CheckSquare, Square
+  Star, Clock, Plus, Trash2, Filter, TrendingUp, Lock, CheckSquare, Square, Edit3, RotateCw, Image as ImageIcon
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import RightDrawer from '../components/RightDrawer';
+import WhatsAppIcon from '../components/WhatsAppIcon';
+import { openWhatsAppWithTemplate } from '../utils/whatsapp';
+import { formatDateOnlyIST, formatDateTimeIST, getISTYmd, getISTDateTimeLocalValue, parseISTDateTimeLocalToISO } from '../utils/dateTime';
 
 const DISPS = [
   { key: 'Lead',            label: 'Lead',              color: '#10b981' },
@@ -23,7 +26,7 @@ const DISPS = [
 ];
 
 const Contacts = ({ filterType }) => {
-  const { user } = useAuth();
+  const { user, hasFeature } = useAuth();
   const { socket } = useSocket();
   const location = useLocation();
   const [contacts, setContacts]       = useState([]);
@@ -41,7 +44,15 @@ const Contacts = ({ filterType }) => {
   const [totalLeadValue, setTotalLeadValue] = useState(0);
 
   const [selectedContact, setSelectedContact] = useState(null);
-  const [dispForm, setDispForm] = useState({ disposition: '', remarks: '', appointmentDt: '', callBackDt: '', leadAmount: '' });
+  const [dispForm, setDispForm] = useState({ disposition: '', remarks: '', appointmentDt: '', callBackDt: '', leadAmount: '', status: '', transactionId: '', receiptImage: '' });
+  const [savingDisp, setSavingDisp] = useState(false);
+  const [scanningReceipt, setScanningReceipt] = useState(false);
+  const [customer360, setCustomer360] = useState(null);
+  const [loading360, setLoading360] = useState(false);
+  const [pendingDialReturn, setPendingDialReturn] = useState(false);
+
+  const canCallAndDispose = user?.role === 'superadmin' || hasFeature('allContactsCallDispose');
+  const canWhatsApp = user?.role === 'superadmin' || hasFeature('whatsappMessaging');
 
   const [selectedTl,       setSelectedTl]       = useState('');
   const [selectedAgent,    setSelectedAgent]    = useState('');
@@ -190,29 +201,163 @@ const Contacts = ({ filterType }) => {
   // Backward compatible filtered variable which points to contacts directly
   const filtered = contacts;
 
+  const fetchCustomer360 = async (phone) => {
+    if (!phone || phone === 'No Phone') {
+      setCustomer360(null);
+      return;
+    }
+    try {
+      setLoading360(true);
+      const res = await api.get(`/contacts/customer-360/${encodeURIComponent(phone)}`);
+      setCustomer360(res.data);
+    } catch {
+      setCustomer360(null);
+    } finally {
+      setLoading360(false);
+    }
+  };
+
+  const openDispositionDrawer = (contact) => {
+    const f = contact.fields || {};
+    const phone = f.Phone || f.phone || f.Mobile || '';
+    setSelectedContact(contact);
+    setDispForm({
+      disposition: contact.disposition || '',
+      remarks: '',
+      appointmentDt: contact.appointmentDt ? getISTDateTimeLocalValue(contact.appointmentDt) : '',
+      callBackDt: contact.callBackDt ? getISTDateTimeLocalValue(contact.callBackDt) : '',
+      leadAmount: contact.leadAmount ? String(contact.leadAmount) : '',
+      status: contact.status || '',
+      transactionId: contact.transactionId || '',
+      receiptImage: '',
+    });
+    fetchCustomer360(phone);
+  };
+
+  const handleCallContact = (contact, phone) => {
+    if (!phone || phone === 'No Phone') {
+      alert('No phone number available for this contact.');
+      return;
+    }
+    openDispositionDrawer(contact);
+    setPendingDialReturn(true);
+    const cleaned = String(phone).replace(/[^\d+]/g, '');
+    window.location.href = `tel:${cleaned}`;
+  };
+
+  useEffect(() => {
+    if (!pendingDialReturn) return;
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') {
+        setPendingDialReturn(false);
+      }
+    };
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, [pendingDialReturn]);
+
+  const handleReceiptScan = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    setScanningReceipt(true);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const imageBase64 = reader.result;
+        const res = await api.post('/leads/extract-transaction', { imageBase64 });
+        if (res.data?.success && res.data.transactionId) {
+          setDispForm((p) => ({
+            ...p,
+            disposition: 'Lead',
+            status: 'Converted',
+            transactionId: res.data.transactionId,
+            leadAmount: res.data.amount ? String(res.data.amount) : p.leadAmount,
+            receiptImage: imageBase64,
+            remarks: p.remarks || `[Auto-converted via receipt scan] Transaction ID: ${res.data.transactionId}`,
+          }));
+        } else {
+          setDispForm((p) => ({ ...p, receiptImage: imageBase64 }));
+          alert(res.data?.error || 'Receipt attached. Enter Transaction ID manually.');
+        }
+      } catch (err) {
+        alert(err.response?.data?.error || 'Failed to scan receipt.');
+      } finally {
+        setScanningReceipt(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleDispose = async (e) => {
     e.preventDefault();
     try {
-      const remarkWords = dispForm.remarks.trim().split(/\s+/).filter(w => w.length > 0);
-      if (remarkWords.length < 1) { alert('Remarks are mandatory'); return; }
-
-      let transactionId = '';
+      const now = new Date();
       if (dispForm.disposition === 'Lead') {
-        const tid = window.prompt('Please enter Transaction ID:');
-        if (tid === null) return;
-        transactionId = tid;
+        if (!dispForm.leadAmount || !dispForm.status) {
+          alert('Lead Amount and Status are required.');
+          return;
+        }
+        if (dispForm.status === 'Converted' && !dispForm.transactionId.trim()) {
+          alert('Transaction ID / UTR is required for Converted leads.');
+          return;
+        }
+        if (dispForm.status === 'Call Back') {
+          if (!dispForm.callBackDt) { alert('Callback Date & Time is required.'); return; }
+          if (new Date(dispForm.callBackDt) < now) { alert('Callback cannot be scheduled for a past date/time.'); return; }
+        }
+      } else if (dispForm.disposition === 'Appointment') {
+        if (!dispForm.appointmentDt) { alert('Appointment date is required.'); return; }
+        if (new Date(dispForm.appointmentDt) < now) { alert('Appointment cannot be scheduled for a past date/time.'); return; }
+      } else if (dispForm.disposition === 'CallBack') {
+        if (!dispForm.callBackDt) { alert('Callback date is required.'); return; }
+        if (new Date(dispForm.callBackDt) < now) { alert('Callback cannot be scheduled for a past date/time.'); return; }
       }
 
-      const payload = { ...dispForm, transactionId };
-      if (payload.appointmentDt) payload.appointmentDt = new Date(payload.appointmentDt).toISOString();
-      if (payload.callBackDt) payload.callBackDt = new Date(payload.callBackDt).toISOString();
-      
+      const remarkWords = dispForm.remarks.trim().split(/\s+/).filter(w => w.length > 0);
+      if (remarkWords.length < 1) { alert('Remarks are mandatory (min 1 word)'); return; }
+
+      setSavingDisp(true);
+      const payload = { ...dispForm, callSource: 'contacts' };
+      if (payload.appointmentDt) payload.appointmentDt = parseISTDateTimeLocalToISO(payload.appointmentDt);
+      if (payload.callBackDt) payload.callBackDt = parseISTDateTimeLocalToISO(payload.callBackDt);
+
+      if (payload.disposition === 'CallBack') {
+        const checkRes = await api.get(`/contacts/${selectedContact._id}/check-callback`);
+        if (checkRes.data?.exists) {
+          const existing = checkRes.data.callback;
+          const choice = window.confirm(
+            `A callback already exists for this contact scheduled for ${formatDateTimeIST(existing.callBackDt)}.\n\n` +
+            `Click OK to EDIT the existing callback with your new date and remarks.\n` +
+            `Click CANCEL to CREATE A NEW separate callback record.`
+          );
+          if (choice) {
+            await api.put(`/leads/callbacks/${existing._id}`, {
+              callBackDt: payload.callBackDt,
+              remarks: payload.remarks,
+            });
+            setSelectedContact(null);
+            setCustomer360(null);
+            setDispForm({ disposition: '', remarks: '', appointmentDt: '', callBackDt: '', leadAmount: '', status: '', transactionId: '', receiptImage: '' });
+            fetchContacts();
+            return;
+          }
+        }
+      }
+
       await api.post(`/contacts/${selectedContact._id}/dispose`, payload);
       setSelectedContact(null);
-      setDispForm({ disposition: '', remarks: '', appointmentDt: '', callBackDt: '', leadAmount: '' });
+      setCustomer360(null);
+      setDispForm({ disposition: '', remarks: '', appointmentDt: '', callBackDt: '', leadAmount: '', status: '', transactionId: '', receiptImage: '' });
       fetchContacts();
     } catch (err) {
       alert(err.response?.data?.error || 'Disposition failed');
+    } finally {
+      setSavingDisp(false);
     }
   };
 
@@ -265,7 +410,7 @@ const Contacts = ({ filterType }) => {
       const a = document.createElement('a');
       a.href = url;
       const cleanAgentName = agentName.replace(/[^a-zA-Z0-9]/g, '_');
-      const filename = `pending_contacts_${cleanAgentName}_${new Date().toISOString().split('T')[0]}.csv`;
+      const filename = `pending_contacts_${cleanAgentName}_${getISTYmd()}.csv`;
       a.setAttribute('download', filename);
       document.body.appendChild(a); a.click(); a.remove();
       
@@ -526,7 +671,44 @@ const Contacts = ({ filterType }) => {
                       </span>
                     )}
                   </span>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {phone && phone !== 'No Phone' && (
+                      <>
+                        {canCallAndDispose && (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => handleCallContact(contact, phone)}
+                            style={{ padding: '5px 11px', fontSize: '0.74rem', gap: 5, background: '#059669', borderColor: '#059669' }}
+                            title="Call customer and dispose contact"
+                          >
+                            <PhoneCall size={13} /> Call
+                          </button>
+                        )}
+                        {canWhatsApp && (
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => openWhatsAppWithTemplate({ phone, name: mainName, amount: contact.leadAmount, fields })}
+                            style={{ padding: '5px 10px', fontSize: '0.74rem', gap: 5, color: '#16a34a', borderColor: 'rgba(22,163,74,0.35)' }}
+                            title="Message on WhatsApp"
+                          >
+                            <WhatsAppIcon size={13} fill="#16a34a" /> WA
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {canCallAndDispose && (
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() => openDispositionDrawer(contact)}
+                        style={{ padding: '5px 10px', fontSize: '0.74rem', gap: 5 }}
+                        title="Update Disposition"
+                      >
+                        <Edit3 size={13} /> Dispose
+                      </button>
+                    )}
                     {(user?.role === 'admin' || user?.role === 'superadmin') && <button className="btn btn-ghost btn-icon" onClick={() => handleDelete(contact._id)}><Trash2 size={15} style={{ color: 'var(--danger)' }} /></button>}
                   </div>
                 </div>
@@ -616,50 +798,154 @@ const Contacts = ({ filterType }) => {
 
       <RightDrawer
         isOpen={!!selectedContact}
-        onClose={() => setSelectedContact(null)}
-        title="Update Disposition"
-        icon={<PhoneCall size={18} />}
+        onClose={() => { setSelectedContact(null); setCustomer360(null); }}
+        wide
+        title="Call & Dispose Contact"
+        subtitle={selectedContact ? `${selectedContact.fields?.Name || selectedContact.fields?.name || 'Contact'} • ${selectedContact.fields?.Phone || selectedContact.fields?.phone || selectedContact.fields?.Mobile || ''}` : ''}
+        icon={<PhoneCall size={18} color="var(--primary)" />}
         footer={
           <>
-            <button type="button" className="btn btn-outline" onClick={() => setSelectedContact(null)}>Cancel</button>
-            <button type="submit" form="contact-disposition-form" className="btn btn-primary">Save</button>
+            <button type="button" className="btn btn-outline" onClick={() => { setSelectedContact(null); setCustomer360(null); }} disabled={savingDisp}>Cancel</button>
+            <button type="submit" form="contact-disposition-form" className="btn btn-primary" disabled={savingDisp || !dispForm.disposition}>
+              {savingDisp ? 'Saving...' : 'Save Disposition'}
+            </button>
           </>
         }
       >
-        <form id="contact-disposition-form" onSubmit={handleDispose}>
-          <div className="input-group">
-            <label htmlFor="modalDisp">Disposition</label>
-            <select id="modalDisp" name="disposition" className="input-field" value={dispForm.disposition} onChange={e => setDispForm({ ...dispForm, disposition: e.target.value, appointmentDt: '', callBackDt: '', leadAmount: '' })} required>
-              <option value="">-- Select --</option>
-              {DISPS.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
-            </select>
+        {selectedContact && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Quick Call & WhatsApp Bar */}
+            {(selectedContact.fields?.Phone || selectedContact.fields?.phone || selectedContact.fields?.Mobile) && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)' }}>
+                <a
+                  href={`tel:${String(selectedContact.fields?.Phone || selectedContact.fields?.phone || selectedContact.fields?.Mobile).replace(/[^\d+]/g, '')}`}
+                  className="btn btn-primary"
+                  style={{ flex: 1, background: '#059669', borderColor: '#059669', gap: 6, justifyContent: 'center' }}
+                >
+                  <PhoneCall size={14} /> Open Dialer
+                </a>
+                {canWhatsApp && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ flex: 1, color: '#16a34a', borderColor: 'rgba(22,163,74,0.35)', gap: 6, justifyContent: 'center' }}
+                    onClick={() => openWhatsAppWithTemplate({
+                      phone: selectedContact.fields?.Phone || selectedContact.fields?.phone || selectedContact.fields?.Mobile,
+                      name: selectedContact.fields?.Name || selectedContact.fields?.name,
+                      amount: selectedContact.leadAmount,
+                      fields: selectedContact.fields,
+                    })}
+                  >
+                    <WhatsAppIcon size={14} fill="#16a34a" /> WhatsApp Template
+                  </button>
+                )}
+              </div>
+            )}
+
+            <form id="contact-disposition-form" onSubmit={handleDispose}>
+              <div className="input-group">
+                <label htmlFor="modalDisp">Disposition *</label>
+                <select id="modalDisp" name="disposition" className="input-field" value={dispForm.disposition} onChange={e => setDispForm({ ...dispForm, disposition: e.target.value, appointmentDt: '', callBackDt: '', leadAmount: '', status: '', transactionId: '', receiptImage: '' })} required>
+                  <option value="">-- Select Disposition --</option>
+                  {DISPS.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
+                </select>
+              </div>
+
+              {dispForm.disposition === 'Appointment' && (
+                <div className="input-group">
+                  <label htmlFor="modalApptDt">Appointment Date & Time *</label>
+                  <input id="modalApptDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm({ ...dispForm, appointmentDt: e.target.value })} required />
+                </div>
+              )}
+
+              {dispForm.disposition === 'CallBack' && (
+                <div className="input-group">
+                  <label htmlFor="modalCBDt">Callback Date & Time *</label>
+                  <input id="modalCBDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm({ ...dispForm, callBackDt: e.target.value })} required />
+                </div>
+              )}
+
+              {dispForm.disposition === 'Lead' && (
+                <>
+                  <div className="input-group">
+                    <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>Scan Payment Receipt (Optional)</span>
+                      {scanningReceipt && <span style={{ fontSize: '0.75rem', color: 'var(--primary)' }}><RotateCw size={12} className="animate-spin" /> Scanning...</span>}
+                    </label>
+                    <input type="file" accept="image/*" id="contacts-receipt-upload" style={{ display: 'none' }} onChange={handleReceiptScan} disabled={scanningReceipt} />
+                    <label htmlFor="contacts-receipt-upload" className="btn btn-outline" style={{ width: '100%', justifyContent: 'center', gap: 6, borderStyle: 'dashed' }}>
+                      <ImageIcon size={15} /> {dispForm.receiptImage ? 'Receipt Attached (Replace)' : 'Upload / Scan Receipt Image'}
+                    </label>
+                  </div>
+                  <div className="input-group">
+                    <label htmlFor="modalLeadAmt">Lead Amount (₹) *</label>
+                    <input id="modalLeadAmt" name="leadAmount" type="number" className="input-field" value={dispForm.leadAmount} onChange={e => setDispForm({ ...dispForm, leadAmount: e.target.value })} required />
+                  </div>
+                  <div className="input-group">
+                    <label htmlFor="modalLeadStatus">Lead Status *</label>
+                    <select id="modalLeadStatus" name="status" className="input-field" value={dispForm.status} onChange={e => setDispForm({ ...dispForm, status: e.target.value })} required>
+                      <option value="">Select Status...</option>
+                      <option value="Converted">Converted</option>
+                      <option value="Not Interested">Not Interested</option>
+                      <option value="DNC/DND">DNC/DND</option>
+                      <option value="Call Back">Call Back</option>
+                      <option value="Others">Others</option>
+                    </select>
+                  </div>
+                  {dispForm.status === 'Converted' && (
+                    <div className="input-group">
+                      <label htmlFor="modalTxId">Transaction ID / UTR *</label>
+                      <input id="modalTxId" name="transactionId" type="text" className="input-field" value={dispForm.transactionId} onChange={e => setDispForm({ ...dispForm, transactionId: e.target.value })} required />
+                    </div>
+                  )}
+                  {dispForm.status === 'Call Back' && (
+                    <div className="input-group">
+                      <label htmlFor="modalLeadCBDt">Callback Date & Time *</label>
+                      <input id="modalLeadCBDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={getISTDateTimeLocalValue()} onChange={e => setDispForm({ ...dispForm, callBackDt: e.target.value })} required />
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="input-group" style={{ marginBottom: 0 }}>
+                <label htmlFor="modalRemarks">Remarks *</label>
+                <textarea id="modalRemarks" name="remarks" className="input-field" rows="3" value={dispForm.remarks} onChange={e => setDispForm({ ...dispForm, remarks: e.target.value })} placeholder="Enter call notes..." required style={{ marginBottom: 0 }} />
+              </div>
+            </form>
+
+            {/* Customer 360 Timeline Preview */}
+            <div style={{ padding: 14, background: 'var(--bg-surface-2)', borderRadius: 12, border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <TrendingUp size={13} color="var(--primary)" /> Customer 360 History
+              </div>
+              {loading360 ? (
+                <div className="skeleton" style={{ height: 48, borderRadius: 8 }} />
+              ) : !customer360 ? (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No prior history for this number.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {customer360.hasConvertedLead && (
+                    <div style={{ padding: 10, borderRadius: 10, background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)', fontSize: '0.78rem', fontWeight: 700, color: '#059669' }}>
+                      Converted Lead History Found ({customer360.convertedLeads?.length || 1})
+                    </div>
+                  )}
+                  {(customer360.timeline || []).slice(0, 6).map((entry, idx) => (
+                    <div key={idx} style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-1)', border: '1px solid var(--border)', fontSize: '0.78rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginBottom: 3 }}>
+                        <strong style={{ color: 'var(--primary)' }}>{entry.label || 'Note'}</strong>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>{entry.date ? formatDateTimeIST(entry.date) : ''}</span>
+                      </div>
+                      {entry.content && <div style={{ color: 'var(--text-primary)' }}>{entry.content}</div>}
+                    </div>
+                  ))}
+                  {(customer360.timeline || []).length === 0 && (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>No remarks logged yet.</div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-
-          {dispForm.disposition === 'Appointment' && (
-            <div className="input-group">
-              <label htmlFor="modalApptDt">Appointment Date & Time</label>
-              <input id="modalApptDt" name="appointmentDt" type="datetime-local" className="input-field" value={dispForm.appointmentDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm({ ...dispForm, appointmentDt: e.target.value })} required />
-            </div>
-          )}
-
-          {dispForm.disposition === 'CallBack' && (
-            <div className="input-group">
-              <label htmlFor="modalCBDt">Callback Date & Time</label>
-              <input id="modalCBDt" name="callBackDt" type="datetime-local" className="input-field" value={dispForm.callBackDt} min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setDispForm({ ...dispForm, callBackDt: e.target.value })} required />
-            </div>
-          )}
-
-          {dispForm.disposition === 'Lead' && (
-            <div className="input-group">
-              <label htmlFor="modalLeadAmt">Lead Amount (₹)</label>
-              <input id="modalLeadAmt" name="leadAmount" type="number" className="input-field" value={dispForm.leadAmount} onChange={e => setDispForm({ ...dispForm, leadAmount: e.target.value })} required />
-            </div>
-          )}
-          <div className="input-group" style={{ marginBottom: 0 }}>
-            <label htmlFor="modalRemarks">Remarks *</label>
-            <textarea id="modalRemarks" name="remarks" className="input-field" rows="3" value={dispForm.remarks} onChange={e => setDispForm({ ...dispForm, remarks: e.target.value })} placeholder="Notes..." required style={{ marginBottom: 0 }} />
-          </div>
-        </form>
+        )}
       </RightDrawer>
     </div>
   );

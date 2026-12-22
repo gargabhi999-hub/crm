@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Bell, Calendar, Clock, Database, X, ChevronRight, Star } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
+import { formatTimeOnlyIST } from '../utils/dateTime';
 
 const NotificationBell = () => {
   const { socket } = useSocket();
@@ -305,7 +306,7 @@ const NotificationBell = () => {
                     <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 2 }}>{n.title}</div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.message}</div>
                     <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                      {new Date(n.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatTimeOnlyIST(n.time, { second: undefined })}
                     </div>
                   </div>
                   <ChevronRight size={14} style={{ color: 'var(--border)', flexShrink: 0 }} />

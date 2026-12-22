@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Check, Calendar, MessageSquare, CreditCard, RotateCw, XCircle, ShieldAlert, UploadCloud, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../utils/api';
 import RightDrawer from './RightDrawer';
+import { getISTDateTimeLocalValue, parseISTDateTimeLocalToISO } from '../utils/dateTime';
 
 const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }) => {
   const [formData, setFormData] = useState({
@@ -10,8 +11,7 @@ const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }) => {
     callBackDt: (() => {
       try {
         if (!lead?.callBackDt) return '';
-        const d = new Date(lead.callBackDt);
-        return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 16);
+        return getISTDateTimeLocalValue(lead.callBackDt);
       } catch (e) {
         return '';
       }
@@ -91,8 +91,7 @@ const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }) => {
     let payload = { ...formData };
     if (payload.callBackDt) {
       try {
-        const d = new Date(payload.callBackDt);
-        payload.callBackDt = isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+        payload.callBackDt = parseISTDateTimeLocalToISO(payload.callBackDt) || new Date().toISOString();
       } catch (e) {
         payload.callBackDt = new Date().toISOString();
       }
@@ -283,7 +282,7 @@ const LeadStatusModal = ({ lead, newStatus, onClose, onSave, submitting }) => {
                 type="datetime-local" 
                 className="input-field" 
                 value={formData.callBackDt} 
-                min={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                min={getISTDateTimeLocalValue()}
                 onChange={e => setFormData(p => ({ ...p, callBackDt: e.target.value }))}
                 required
                 autoFocus
